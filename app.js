@@ -108,7 +108,7 @@ function paint() {
   sheet.querySelectorAll(NOTE).forEach(e => e.classList.remove('next', 'ok', 'fixed', 'missing'));
   bars.forEach((b, i) => {
     const inside = i >= from && i <= to;
-    if (inside && !run) place('bar', b, 8);
+    if (inside && !run) place('bar', {...b, y: b.y - 8, h: b.h + 16});
     b.staves.forEach((s, k) => {
       const plays = prefs.hand.includes(score.hands[k] || '-');
       s.classList.toggle('off', !plays || (!!run && !inside));
@@ -129,7 +129,8 @@ function paint() {
   place('now', {x: x.x - 6, w: x.w + 12, y: b.y - 14, h: b.h + 28});
   if (run.state.mistakes.length)
     heads.filter(h => !run.state.got.has(h.note.midi)).forEach(h => place('ring', h.box, 5));
-  run.wrong.forEach(midi => wrongNote(midi, heads));
+  // Keep the latest wrong note visible after it is let go, until the step is right.
+  new Set([...run.wrong, ...run.state.mistakes.slice(-1)]).forEach(midi => wrongNote(midi, heads));
 }
 
 function headsOf(step) {
