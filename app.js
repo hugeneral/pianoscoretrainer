@@ -306,9 +306,10 @@ async function listen() {
   $('settings').hidden = true; $('more').setAttribute('aria-expanded', false);
   controls(); take.keys = keyframes(); paint(); lastSystem = null; follow();
   // This device's sound is heard late by the saved delay, so its click starts that much early to meet the piano's notes.
-  const byPiano = onPiano && prefs.clickBy !== 'device', early = onPiano && !byPiano ? lag : 0;
+  // The click is always made here, whatever sound is chosen for metronome mode.
+  const early = onPiano ? lag : 0;
   const clicks = prefs.listenClick ? plan.clicks.filter(c => c.t > -1e-3).map(c => ({...c, t: c.t - early})) : [];
-  metronome.start(clicks, onPiano ? [] : notes, begin - early, byPiano ? pianoClick(prefs.clickBy) : null);
+  metronome.start(clicks, onPiano ? [] : notes, begin - early);
   if (onPiano) pianoPlays(take, notes, 72, 0);
   navigator.wakeLock?.request('screen').then(w => { if (take && !take.done) wake = w; else w.release(); }).catch(() => {});
   requestAnimationFrame(frame);
