@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Piano score trainer</title>
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 <header>
@@ -102,8 +102,17 @@
 <ul>
 <li>A right note on time is 1 point, and early or late is half a point. Each wrong or extra note takes off half a point.</li>
 <li><b class="c-fixed">Orange with ← or →:</b> played early or late. <b class="c-missing">Red circle:</b> missed.</li>
-<li>Use <b>Sync sound</b> in Settings once on each device, so sound delay doesn't cost you points. If you hear the click late in the piano's headphones, let the piano make the click instead.</li>
+<li>Use <b>Sync sound</b> once on each device first. It is explained below.</li>
 </ul>
+<h3>Sync sound (the timing check)</h3>
+<p>Sound can reach your ears later than the app sends it, especially over Bluetooth. Then the screen looks ahead of the click, and playing in time counts as late. Sync sound finds that delay, so the app can allow for it.</p>
+<ol>
+<li>Set up your sound the way you practise, for example with the piano headphones on.</li>
+<li>Open <b>Settings</b> and tap <b>Sync sound</b>. You'll hear one click a second.</li>
+<li><b>Measure it:</b> look away from the flash and play any one key exactly with each click. After 8 even notes, tap <b>Use … ms</b>. The app takes the middle value of your last notes, so one bad note doesn't matter.</li>
+<li><b>Check it:</b> the flash and the click should now happen together. If not, adjust with − and +.</li>
+</ol>
+<p>The delay is saved on this device. Do it again only if you change how you listen. If the delay is large, choose the piano as the <b>Metronome sound</b> on the same screen: the piano then makes the click itself, with almost no delay.</p>
 <h3>If something doesn't work</h3>
 <ul>
 <li><b>No piano found:</b> use the piano's USB Computer port, not USB Memory. Unplug the cable, plug it back in and tap Connect piano.</li>
@@ -114,11 +123,11 @@
 <form method="dialog"><button>Close</button></form>
 </dialog>
 <script src="https://cdn.jsdelivr.net/npm/verovio@6.4.1/dist/verovio-toolkit-wasm.js" defer></script>
-<script src="midi-input.js?v=11" defer></script>
-<script src="musicxml.js?v=11" defer></script>
-<script src="practice.js?v=11" defer></script>
-<script src="timing.js?v=11" defer></script>
-<script src="metronome.js?v=11" defer></script>
-<script src="app.js?v=11" defer></script>
+<script src="midi-input.js?v=12" defer></script>
+<script src="musicxml.js?v=12" defer></script>
+<script src="practice.js?v=12" defer></script>
+<script src="timing.js?v=12" defer></script>
+<script src="metronome.js?v=12" defer></script>
+<script src="app.js?v=12" defer></script>
 </body>
 </html>
