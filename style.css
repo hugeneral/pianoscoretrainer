@@ -5,7 +5,9 @@ html,body{height:100%}
 body{margin:0;display:flex;flex-direction:column;height:100dvh;background:#fff;color:var(--ink);font:16px/1.4 system-ui,sans-serif;-webkit-text-size-adjust:100%}
 header{padding:calc(8px + env(safe-area-inset-top)) 12px 8px;border-bottom:1px solid var(--line);display:grid;gap:8px}
 .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
-#sections:empty{display:none}
+#sections:empty,.busy .setup{display:none}
+.num{font:inherit;width:64px;height:44px;border:1px solid var(--line);border-radius:8px;text-align:center;color:inherit;background:#fff}
+#total{color:#5a616b}
 h1{font-size:20px;margin:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 button,select{font:inherit;color:inherit;min-height:44px;border:0;border-radius:8px;background:var(--soft);padding:0 14px;touch-action:manipulation}
 button{font-weight:600;cursor:pointer}
@@ -42,3 +44,4 @@ g.note.missing,g.note.missing *{fill:var(--red);stroke:var(--red);color:var(--re
 #keys button{position:absolute;top:0;height:100%;min-height:0;padding:0;background:#fff;border:1px solid #999;border-radius:0 0 4px 4px}
 #keys button.black{height:62%;background:#111;z-index:1}
 #keys button.down{background:var(--blue)}
+@media(max-width:600px),(max-height:500px){header{gap:6px;padding-inline:8px}.row{gap:6px 8px}h1{font-size:17px}button,select{padding-inline:10px}#sections{flex-wrap:nowrap;overflow-x:auto}#sections .chip{flex:none}#settings{max-height:45vh;overflow:auto}}

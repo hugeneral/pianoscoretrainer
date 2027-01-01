@@ -49,8 +49,7 @@ function load(text, name) {
   score.title ||= (name || 'Untitled').replace(/\.(mxl|musicxml|xml)$/i, '');
   score.key = score.title + '|' + score.measures.length;
   $('title').textContent = score.title;
-  for (const id of ['from', 'to'])
-    $(id).replaceChildren(...score.measures.map((m, i) => new Option(m.label, i)));
+  $('total').textContent = 'of ' + score.measures.at(-1).label;
   const last = store.get('last|' + score.key, [0, score.measures.length - 1]);
   [from, to] = last.map(i => Math.min(i, score.measures.length - 1));
   tapStart = null;
@@ -217,8 +216,9 @@ function stop() {
 function controls() {
   const busy = !!run && !run.done;
   $('controls').hidden = !score;
-  $('from').value = from; $('to').value = to;
-  for (const id of ['from', 'to', 'save', 'chord']) $(id).disabled = busy;
+  document.body.classList.toggle('busy', busy);
+  if (score) { $('from').value = score.measures[from].label; $('to').value = score.measures[to].label; }
+  for (const id of ['from', 'to', 'all', 'save', 'chord']) $(id).disabled = busy;
   $('hand').querySelectorAll('button').forEach(b => {
     b.setAttribute('aria-pressed', b.dataset.v === prefs.hand);
     b.disabled = busy || !score?.twoHands;
@@ -244,7 +244,7 @@ function sections() {
     const chip = document.createElement('span'), go = document.createElement('button'), del = document.createElement('button');
     chip.className = 'chip' + (a === from && b === to ? ' on' : '');
     go.textContent = `${score.measures[a].label}–${score.measures[b].label}`;
-    go.onclick = () => { if (run && !run.done) return; select(a, b); lastSystem = null; follow(); };
+    go.onclick = () => { if (run && !run.done) return; tapStart = null; select(a, b); lastSystem = null; follow(); };
     del.textContent = '×'; del.setAttribute('aria-label', `Remove section ${go.textContent}`);
     del.onclick = () => { store.set(key, list.filter((_, k) => k !== i)); sections(); };
     chip.append(go, del);
@@ -254,8 +254,21 @@ function sections() {
 
 function pref(k, v) { prefs[k] = v; store.set('prefs', prefs); controls(); }
 
-$('from').onchange = e => select(+e.target.value, Math.max(+e.target.value, to));
-$('to').onchange = e => select(Math.min(from, +e.target.value), +e.target.value);
+// Finds the bar for a typed number: the printed number if it exists, otherwise the closest one.
+function barFor(text, otherwise) {
+  const exact = score.measures.findIndex(m => m.label === text.trim()), n = parseInt(text, 10);
+  if (exact >= 0 || Number.isNaN(n)) return exact >= 0 ? exact : otherwise;
+  const gap = m => { const d = Math.abs(parseInt(m.label, 10) - n); return Number.isNaN(d) ? Infinity : d; };
+  return score.measures.reduce((best, m, i) => gap(m) < gap(score.measures[best]) ? i : best, otherwise);
+}
+function show() { lastSystem = null; follow(); }
+$('from').onchange = e => { const i = barFor(e.target.value, from); tapStart = null; select(i, Math.max(i, to)); show(); };
+$('to').onchange = e => { const i = barFor(e.target.value, to); tapStart = null; select(Math.min(from, i), i); };
+for (const id of ['from', 'to']) {
+  $(id).onfocus = e => setTimeout(() => e.target.select(), 0);
+  $(id).onkeydown = e => { if (e.key === 'Enter') { if (id === 'from') $('to').focus(); else e.target.blur(); } };
+}
+$('all').onclick = () => { tapStart = null; select(0, score.measures.length - 1); show(); };
 $('save').onclick = () => {
   const key = 'sections|' + score.key, list = store.get(key, []);
   if (!list.some(([a, b]) => a === from && b === to)) list.push([from, to]);
@@ -289,7 +302,7 @@ sheet.onclick = e => {
   const o = sheet.getBoundingClientRect(), x = e.clientX - o.left, y = e.clientY - o.top;
   const i = bars.findIndex(b => x >= b.x && x <= b.x + b.w && y >= b.y - 25 && y <= b.y + b.h + 25);
   if (i < 0) return;
-  if (tapStart === null) { tapStart = i; select(i, i); say('Now tap the last bar of your section.'); }
+  if (tapStart === null) { tapStart = i; select(i, i); say(`Starts at bar ${score.measures[i].label}. Scroll if you need to, then tap the last bar.`); }
   else { const a = tapStart; tapStart = null; select(a, i); }
 };
 
@@ -339,7 +352,7 @@ $('midi').onclick = () => connect(false);
     const saved = await db('readonly', s => s.get('last')).catch(() => null);
     const sample = async () => load(await (await fetch('sample.musicxml')).text(), 'Sample');
     try { if (saved) load(saved.text, saved.name); else await sample(); } catch { await sample(); }
-    say(saved ? '' : 'This is a short test piece. Tap Open score to use your own, or tap the first and last bar to practise.');
+    say(saved ? '' : 'This is a short test piece. Tap Open score to use your own, or tap the first and last bar you want to practise.');
   } catch (e) { say(e.message); }
 })();
 }

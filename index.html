@@ -4,22 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Piano score trainer</title>
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <header>
   <div class="row">
     <h1 id="title">Piano score trainer</h1>
     <button id="midi"><i></i><span>Connect piano</span></button>
-    <button id="open">Open score</button>
+    <button id="open" class="setup">Open score</button>
     <input id="file" type="file" hidden>
   </div>
   <div class="row" id="controls">
-    <span class="group">Bars
-      <select id="from" aria-label="First bar"></select> to
-      <select id="to" aria-label="Last bar"></select>
+    <span class="group setup">Bars
+      <input id="from" class="num" inputmode="numeric" autocomplete="off" enterkeyhint="next" aria-label="First bar"> to
+      <input id="to" class="num" inputmode="numeric" autocomplete="off" enterkeyhint="done" aria-label="Last bar">
+      <span id="total"></span>
+      <button id="all">All</button>
       <button id="save">Save section</button></span>
-    <span class="seg" id="hand" role="group" aria-label="Hands">
+    <span class="seg setup" id="hand" role="group" aria-label="Hands">
       <button data-v="L">Left</button><button data-v="RL">Both</button><button data-v="R">Right</button></span>
     <span class="seg" id="layout" role="group" aria-label="Score view">
       <button data-v="page">Page</button><button data-v="line">Line</button></span>
@@ -27,7 +29,7 @@
     <button id="skip" hidden>Skip</button>
     <button id="start">Start</button>
   </div>
-  <div class="row" id="sections"></div>
+  <div class="row setup" id="sections"></div>
   <div class="row" id="settings" hidden>
     <label>After a wrong chord note
       <select id="chord"><option value="fix">fix only the wrong note</option><option value="replay">replay the whole chord</option></select></label>
@@ -44,9 +46,9 @@
 <main id="view"><div id="sheet"></div></main>
 <div id="keys" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/verovio@6.4.1/dist/verovio-toolkit-wasm.js" defer></script>
-<script src="midi-input.js?v=5" defer></script>
-<script src="musicxml.js?v=5" defer></script>
-<script src="practice.js?v=5" defer></script>
-<script src="app.js?v=5" defer></script>
+<script src="midi-input.js?v=6" defer></script>
+<script src="musicxml.js?v=6" defer></script>
+<script src="practice.js?v=6" defer></script>
+<script src="app.js?v=6" defer></script>
 </body>
 </html>
