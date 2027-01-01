@@ -35,13 +35,33 @@ class MidiInput {
     for (const out of this.#ports('outputs')) out.send([velocity ? 0x90 : 0x80, note, velocity]);
   }
 
-  // A metronome click made by the piano: a wood block on the drum channel, or a very high key.
-  click(kind, style) {
-    const [status, note] = style === 'drum' ? [0x99, kind === 'strong' ? 76 : 77] : [0x90, kind === 'strong' ? 108 : 103];
-    const loud = {strong: 110, beat: 85, sub: 45}[kind];
+  // Metronome clicks made by the piano, from the standard MIDI sounds. ch is the channel (9 = drums).
+  static CLICKS = {
+    wood: {ch: 9, strong: 76, beat: 77},          // wood blocks on the drum channel
+    metronome: {ch: 9, strong: 34, beat: 33},     // metronome bell and click
+    claves: {ch: 9, strong: 75, beat: 75},
+    stick: {ch: 9, strong: 37, beat: 37},         // side stick
+    block: {ch: 15, program: 115, strong: 84, beat: 77}, // wood block as an instrument, for pianos without drums
+    note: {ch: 0, strong: 108, beat: 103}         // a very high piano key
+  };
+
+  // Call once before clicking, so the channel holds the right sound. The keyboard's own sound is not changed.
+  prepareClick(style) {
+    const c = MidiInput.CLICKS[style];
+    if (!c || style === 'note') return;
+    const drums = c.ch === 9;
     for (const out of this.#ports('outputs')) {
-      out.send([status, note, loud]);
-      setTimeout(() => out.send([status - 0x10, note, 0]), 60);
+      out.send([0xb0 | c.ch, 0, drums ? 120 : 121]); out.send([0xb0 | c.ch, 32, 0]);
+      out.send([0xc0 | c.ch, c.program ?? 0]); out.send([0xb0 | c.ch, 7, 110]);
+    }
+  }
+
+  click(kind, style) {
+    const c = MidiInput.CLICKS[style] || MidiInput.CLICKS.note;
+    const note = kind === 'strong' ? c.strong : c.beat, loud = {strong: 120, beat: 85, sub: 45}[kind];
+    for (const out of this.#ports('outputs')) {
+      out.send([0x90 | c.ch, note, loud]);
+      setTimeout(() => out.send([0x80 | c.ch, note, 0]), 60);
     }
   }
 

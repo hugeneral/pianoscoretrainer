@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Piano score trainer</title>
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=15">
 </head>
 <body>
 <header>
@@ -62,7 +62,7 @@
 <dialog id="sync">
 <h2>Sync sound and screen</h2>
 <p>Listen the way you normally do, for example with the piano headphones on.</p>
-<label>Metronome sound <select id="clickBy"><option value="device">this iPad or phone</option><option value="drum">the piano, wood block</option><option value="note">the piano, high note</option></select></label>
+<label>Metronome sound <select id="clickBy"><option value="device">this iPad or phone</option><option value="wood">piano: wood block</option><option value="metronome">piano: metronome click</option><option value="claves">piano: claves</option><option value="stick">piano: drum stick</option><option value="block">piano: wood block 2</option><option value="note">piano: high note</option></select></label>
 <p id="clickTip"></p>
 <div id="pulse" aria-hidden="true"></div>
 <p><b>By eye and ear:</b> move the delay until the flash and the click happen together.</p>
@@ -114,7 +114,7 @@
 <li>The app finds the delay that fits most of your notes and saves it, so a wrong or uneven note doesn't matter.</li>
 <li><b>Check it:</b> the flash and the click should now happen together. If not, adjust with − and +.</li>
 </ol>
-<p>The delay is saved on this device. Do it again only if you change how you listen. <b>Reset</b> sets it back to zero. If the delay is large, choose the piano as the <b>Metronome sound</b> on the same screen: the piano then makes the click itself, with almost no delay.</p>
+<p>The delay is saved on this device. Do it again only if you change how you listen. <b>Reset</b> sets it back to zero. If the delay is large, choose one of the <b>piano</b> sounds as the <b>Metronome sound</b> on the same screen: the piano then makes the click itself, with almost no delay. Not every piano has every sound, so try them until you hear one you like.</p>
 <h3>If something doesn't work</h3>
 <ul>
 <li><b>No piano found:</b> use the piano's USB Computer port, not USB Memory. Unplug the cable, plug it back in and tap Connect piano.</li>
@@ -125,11 +125,11 @@
 <form method="dialog"><button>Close</button></form>
 </dialog>
 <script src="https://cdn.jsdelivr.net/npm/verovio@6.4.1/dist/verovio-toolkit-wasm.js" defer></script>
-<script src="midi-input.js?v=14" defer></script>
-<script src="musicxml.js?v=14" defer></script>
-<script src="practice.js?v=14" defer></script>
-<script src="timing.js?v=14" defer></script>
-<script src="metronome.js?v=14" defer></script>
-<script src="app.js?v=14" defer></script>
+<script src="midi-input.js?v=15" defer></script>
+<script src="musicxml.js?v=15" defer></script>
+<script src="practice.js?v=15" defer></script>
+<script src="timing.js?v=15" defer></script>
+<script src="metronome.js?v=15" defer></script>
+<script src="app.js?v=15" defer></script>
 </body>
 </html>

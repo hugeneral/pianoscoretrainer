@@ -6,7 +6,8 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('pst-' + k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('pst-' + k, JSON.stringify(v)); } catch {} }
 };
-const prefs = {hand: 'RL', layout: 'page', chord: 'fix', loop: false, screenKeys: false, size: 45, perLine: 0, mode: 'practice', countBars: 1, strict: .1, hold: false, marker: true, delays: {}, clickBy: 'device', listenClick: true, sound: 'piano', lineGap: 10, handGap: 12, ...store.get('prefs', {})};
+const prefs = {hand: 'RL', layout: 'page', chord: 'fix', loop: false, screenKeys: false, size: 45, perLine: 0, mode: 'practice', countBars: 1, strict: .1, hold: false, marker: true, delays: {}, clickBy: 'device', listenClick: true, pianoClick: 'note', sound: 'piano', lineGap: 10, handGap: 12, ...store.get('prefs', {})};
+if (prefs.clickBy === 'drum') prefs.clickBy = 'wood'; // name used before
 // run: a practice run. take: a metronome run or listening. At most one of them exists.
 let toolkit, score, run = null, take = null, from = 0, to = 0, tapStart = null, bars = [], lastSystem = null, drawn = null;
 
@@ -239,7 +240,8 @@ const musicTime = at => metronome.at(at) - lag;
 // The click comes from the piano only if one is connected. Each way of making it has its own delay.
 const clickRoute = () => prefs.clickBy !== 'device' && piano.hasOutput ? 'piano' : 'device';
 const delayOf = route => prefs.delays[route] ?? null;
-const clicker = () => clickRoute() === 'piano' ? kind => piano.click(kind, prefs.clickBy) : null;
+const pianoClick = style => { piano.prepareClick(style); return kind => piano.click(kind, style); };
+const clicker = () => clickRoute() === 'piano' ? pianoClick(prefs.clickBy) : null;
 
 function tempo() {
   const unit = Timing.beat(score.measures[from]).unit;
@@ -280,8 +282,8 @@ async function listen() {
   controls(); take.keys = keyframes(); paint(); lastSystem = null; follow();
   // The click is made in the same place as the notes, so the two cannot drift apart whatever the sound delay is.
   const clicks = prefs.listenClick ? plan.clicks.filter(c => c.t > -1e-3) : [];
-  const style = prefs.clickBy === 'drum' ? 'drum' : 'note';
-  metronome.start(clicks, onPiano ? [] : notes, begin, onPiano ? kind => piano.click(kind, style) : null);
+  const style = prefs.clickBy === 'device' ? prefs.pianoClick : prefs.clickBy;
+  metronome.start(clicks, onPiano ? [] : notes, begin, onPiano ? pianoClick(style) : null);
   if (onPiano) {
     const me = take;
     me.down = new Set();
@@ -426,7 +428,7 @@ function startSync(result = '') {
   const noPiano = prefs.clickBy !== 'device' && !piano.hasOutput;
   $('clickTip').textContent = noPiano ? 'No piano is connected, so the click comes from this device for now.'
     : prefs.clickBy === 'device' ? 'Is the click late in the piano headphones? Let the piano make it instead: that has almost no delay.'
-    : 'If you hear nothing, try the other piano sound.';
+    : 'Hear it now. If there is no sound, or you don\'t like it, pick another one.';
   setLag(delayOf(clickRoute()) ?? 0, false);
   $('tapInfo').textContent = result; $('seqStart').textContent = 'Start test';
   metronome.start(Array.from({length: 1200}, (_, i) => ({t: i * GAP, kind: i % 4 ? 'beat' : 'strong'})), [], 0, clicker());
@@ -480,7 +482,7 @@ $('lag').oninput = e => setLag(+e.target.value);
 $('lagLess').onclick = () => setLag(lag * 1000 - 5);
 $('lagMore').onclick = () => setLag(lag * 1000 + 5);
 $('resetLag').onclick = () => { pref('delays', {}); startSync(); };
-$('clickBy').onchange = e => { pref('clickBy', e.target.value); startSync(); };
+$('clickBy').onchange = e => { pref('clickBy', e.target.value); if (prefs.clickBy !== 'device') pref('pianoClick', prefs.clickBy); startSync(); };
 $('sync').onclose = () => { setLag(lag * 1000); sync = null; metronome.stop(); controls(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden && sync) $('sync').close();
   if (document.hidden && take) { if (!take?.done) { clear(); paint(); } else endTake(); controls(); } });
