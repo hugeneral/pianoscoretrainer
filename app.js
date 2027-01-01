@@ -354,7 +354,7 @@ function paintResult() {
     let heads = [];
     for (let d = 0; d <= to - from && !heads.length; d++)
       heads = headsOf({notes: score.notes.filter(n => Math.abs(n.measure - p.bar) === d && n.measure >= from && n.measure <= to && prefs.hand.includes(n.hand || '-'))});
-    if (heads.length) wrongNote(e.midi, heads, p.x + 6);
+    if (heads.length) wrongNote(e.midi, heads, p.x + heads[0].box.w * 2);
   }
 }
 
