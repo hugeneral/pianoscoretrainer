@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Piano score trainer</title>
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
 <header>
@@ -67,8 +67,9 @@
 <div id="pulse" aria-hidden="true"></div>
 <p><b>By eye and ear:</b> move the delay until the flash and the click happen together.</p>
 <div class="row"><button id="lagLess" aria-label="5 ms less">−</button><input id="lag" type="range" min="0" max="600" step="5" aria-label="Delay in milliseconds"><button id="lagMore" aria-label="5 ms more">+</button><b id="lagText"></b><button id="resetLag">Reset</button></div>
-<p><b>Or measure it:</b> look away from the flash and play any one piano key exactly with each click.</p>
-<div class="row"><span id="tapInfo" role="status"></span><button id="useTaps" hidden></button></div>
+<p><b>Or play a short test:</b> after 4 clicks, play these notes twice, in time with the clicks. Any octave is fine, and a wrong note doesn't matter.</p>
+<p id="seq">C D E F G F E D</p>
+<div class="row"><select id="seqLen" aria-label="Note length"><option value="1">one note per click</option><option value="2">two notes per click</option></select><button id="seqStart">Start test</button><span id="tapInfo" role="status"></span></div>
 <p>This is saved on this device. Do it again only if you change how you listen, such as from speaker to Bluetooth.</p>
 <form method="dialog"><button>Done</button></form>
 </dialog>
@@ -108,8 +109,9 @@
 <p>Sound can reach your ears later than the app sends it, especially over Bluetooth. Then the screen looks ahead of the click, and playing in time counts as late. Sync sound finds that delay, so the app can allow for it.</p>
 <ol>
 <li>Set up your sound the way you practise, for example with the piano headphones on.</li>
-<li>Open <b>Settings</b> and tap <b>Sync sound</b>. You'll hear one click a second.</li>
-<li><b>Measure it:</b> look away from the flash and play any one key exactly with each click. After 8 even notes, tap <b>Use … ms</b>. The app takes the middle value of your last notes, so one bad note doesn't matter.</li>
+<li>Open <b>Settings</b> and tap <b>Sync sound</b>, then <b>Start test</b>.</li>
+<li>After 4 clicks, play <b>C D E F G F E D</b> twice, in time with the clicks. Follow what you hear, not the screen. You can choose one or two notes per click.</li>
+<li>The app finds the delay that fits most of your notes and saves it, so a wrong or uneven note doesn't matter.</li>
 <li><b>Check it:</b> the flash and the click should now happen together. If not, adjust with − and +.</li>
 </ol>
 <p>The delay is saved on this device. Do it again only if you change how you listen. <b>Reset</b> sets it back to zero. If the delay is large, choose the piano as the <b>Metronome sound</b> on the same screen: the piano then makes the click itself, with almost no delay.</p>
@@ -123,11 +125,11 @@
 <form method="dialog"><button>Close</button></form>
 </dialog>
 <script src="https://cdn.jsdelivr.net/npm/verovio@6.4.1/dist/verovio-toolkit-wasm.js" defer></script>
-<script src="midi-input.js?v=13" defer></script>
-<script src="musicxml.js?v=13" defer></script>
-<script src="practice.js?v=13" defer></script>
-<script src="timing.js?v=13" defer></script>
-<script src="metronome.js?v=13" defer></script>
-<script src="app.js?v=13" defer></script>
+<script src="midi-input.js?v=14" defer></script>
+<script src="musicxml.js?v=14" defer></script>
+<script src="practice.js?v=14" defer></script>
+<script src="timing.js?v=14" defer></script>
+<script src="metronome.js?v=14" defer></script>
+<script src="app.js?v=14" defer></script>
 </body>
 </html>

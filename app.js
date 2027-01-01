@@ -359,7 +359,7 @@ function frame() {
 }
 
 function noteIn(midi, at) {
-  if (sync) syncTap(metronome.at(at));
+  if (sync) syncNote(midi, metronome.at(at));
   if (take && !take.done && !take.listen) take.played.push({midi, t: musicTime(at)});
 }
 function noteOut(midi, at) {
@@ -421,16 +421,22 @@ async function openSync() {
   $('sync').showModal();
   startSync();
 }
-function startSync() {
-  sync = {taps: []};
+function startSync(result = '') {
+  sync = {test: null};
   const noPiano = prefs.clickBy !== 'device' && !piano.hasOutput;
   $('clickTip').textContent = noPiano ? 'No piano is connected, so the click comes from this device for now.'
     : prefs.clickBy === 'device' ? 'Is the click late in the piano headphones? Let the piano make it instead: that has almost no delay.'
     : 'If you hear nothing, try the other piano sound.';
-  setLag(delayOf(clickRoute()) ?? 0, false); syncTap();
+  setLag(delayOf(clickRoute()) ?? 0, false);
+  $('tapInfo').textContent = result; $('seqStart').textContent = 'Start test';
   metronome.start(Array.from({length: 1200}, (_, i) => ({t: i * GAP, kind: i % 4 ? 'beat' : 'strong'})), [], 0, clicker());
   const me = sync, flash = () => {
     if (sync !== me) return;
+    if (sync.test) {
+      $('pulse').classList.remove('lit');
+      if (metronome.at() > sync.test.end) return finishTest();
+      return requestAnimationFrame(flash);
+    }
     const t = metronome.at() - lag, phase = ((t % GAP) + GAP) % GAP;
     $('pulse').classList.toggle('lit', t >= 0 && phase < .1);
     requestAnimationFrame(flash);
@@ -442,18 +448,34 @@ function setLag(ms, save = true) {
   $('lag').value = ms; $('lagText').textContent = ms + ' ms';
   if (save) pref('delays', {...prefs.delays, [clickRoute()]: ms});
 }
-// Each played key is compared with the click just before it, allowing for playing slightly early.
-function syncTap(t) {
-  const taps = sync.taps, NEED = 8;
-  if (t > 1.5 * GAP) taps.push(t - Math.floor((t + .2) / GAP) * GAP);
-  if (taps.length > 12) taps.shift();
-  const s = [...taps].sort((a, b) => a - b), mid = s[s.length >> 1], even = s[Math.floor(s.length * .8)] - s[Math.floor(s.length * .2)] < .12;
-  const ready = taps.length >= NEED && even;
-  $('useTaps').hidden = !ready;
-  if (ready) { sync.measured = Math.max(0, Math.round(mid * 1000)); $('useTaps').textContent = `Use ${sync.measured} ms`; }
-  $('tapInfo').textContent = ready ? `Measured: ${sync.measured} ms` : taps.length < NEED ? `${taps.length} of ${NEED} notes heard` : 'The notes are a bit uneven. Keep going.';
+// The test: a known pattern played with the clicks, after one bar of 4 clicks.
+const PATTERN = [0, 2, 4, 5, 7, 5, 4, 2], BEAT = .75;
+function startTest() {
+  const per = +$('seqLen').value, notes = [...PATTERN, ...PATTERN].map((pitch, i) => ({pitch, t: (4 + i / per) * BEAT}));
+  const beats = 4 + notes.length / per;
+  sync.test = {notes, played: [], end: notes.at(-1).t + 1.1};
+  $('seqStart').textContent = 'Stop test'; $('tapInfo').textContent = 'Listen for 4 clicks…';
+  metronome.start(Array.from({length: beats}, (_, i) => ({t: i * BEAT, kind: i % 4 ? 'beat' : 'strong'})), [], 0, clicker());
 }
-$('useTaps').onclick = () => setLag(sync.measured);
+function syncNote(midi, t) {
+  if (!sync.test || t < 3.5 * BEAT) return;
+  sync.test.played.push({pitch: midi % 12, t});
+  $('tapInfo').textContent = `${Math.min(16, sync.test.played.length)} of 16 notes heard`;
+}
+// Finds the delay that fits the most notes, so wrong, missing or uneven ones don't matter.
+function finishTest() {
+  const {notes, played} = sync.test, gaps = [];
+  for (const n of notes) for (const p of played) { const d = p.t - n.t; if (p.pitch === n.pitch && d > -.2 && d < .7) gaps.push(d); }
+  gaps.sort((a, b) => a - b);
+  let best = [];
+  for (const g of gaps) { const near = gaps.filter(x => Math.abs(x - g) <= .07); if (near.length > best.length) best = near; }
+  let text;
+  if (!played.length) text = 'No notes were heard. Check that the piano is connected.';
+  else if (best.length < 9) text = 'The notes did not fit the clicks well enough to measure. Please try again.';
+  else { setLag(best[best.length >> 1] * 1000); text = `${Math.min(16, best.length)} of 16 notes fit. Delay set to ${Math.round(lag * 1000)} ms and saved. The flash should now match the click.`; }
+  startSync(text);
+}
+$('seqStart').onclick = () => sync.test ? startSync('Test stopped.') : startTest();
 $('lag').oninput = e => setLag(+e.target.value);
 $('lagLess').onclick = () => setLag(lag * 1000 - 5);
 $('lagMore').onclick = () => setLag(lag * 1000 + 5);
