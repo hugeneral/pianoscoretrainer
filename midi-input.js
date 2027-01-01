@@ -31,13 +31,16 @@ class MidiInput {
   #ports(kind) {
     const list = [];
     this.#access?.[kind].forEach(p => { if (p.state !== 'disconnected') list.push(p); });
-    return list;
+    // MIDIWeb Browser adds its own virtual ports. Using them beside the real
+    // piano could double notes or echo them back, so they are a last resort.
+    const real = list.filter(p => !/^MIDIWeb\b/i.test(p.name || ''));
+    return real.length ? real : list;
   }
 
   #last = '';
   #attach() {
     const inputs = this.#ports('inputs'), outputs = this.#ports('outputs');
-    for (const p of inputs) p.onmidimessage = e => this.#message(e);
+    this.#access.inputs.forEach(p => { p.onmidimessage = inputs.includes(p) ? e => this.#message(e) : null; });
     // Opening a port fires statechange again, so report only real changes.
     const key = JSON.stringify([inputs, outputs].map(l => l.map(p => p.id)));
     if (key === this.#last && inputs.length) return;
