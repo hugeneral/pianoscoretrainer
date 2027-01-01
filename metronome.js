@@ -1,4 +1,4 @@
-// Plays clicks on the device and relates the sound clock to the clock MIDI notes use.
+// Plays clicks and notes on the device and relates the sound clock to the clock MIDI notes use.
 class Metronome {
   #ctx; #out; #timer; #diffs = [];
 
@@ -13,18 +13,20 @@ class Metronome {
     if (this.#ctx.state !== 'running') throw new Error('The metronome sound could not start. Tap Start again.');
   }
 
-  start(clicks) {
+  // notes: [{midi, t, off}] to sound on this device. from: where to begin.
+  start(clicks, notes = [], from = clicks[0].t) {
     this.stop();
     const ctx = this.#ctx;
     this.#out = ctx.createGain(); this.#out.connect(ctx.destination);
-    this.zero = ctx.currentTime + .3 - clicks[0].t;
+    this.zero = ctx.currentTime + .3 - from;
     this.#diffs = [];
-    let i = 0;
+    let i = 0, k = 0;
     const tick = () => {
       this.#diffs.push(performance.now() / 1000 - ctx.currentTime);
       if (this.#diffs.length > 60) this.#diffs.shift();
       for (; i < clicks.length && clicks[i].t + this.zero < ctx.currentTime + .25; i++)
         if (clicks[i].t + this.zero > ctx.currentTime - .03) this.#click(clicks[i].t + this.zero, clicks[i].kind);
+      for (; k < notes.length && notes[k].t + this.zero < ctx.currentTime + .25; k++) this.#note(notes[k]);
     };
     tick(); this.#timer = setInterval(tick, 25);
   }
@@ -35,6 +37,22 @@ class Metronome {
 
   // Converts a performance.now() time to seconds from the section start.
   at(ms = performance.now()) { return ms / 1000 - Math.min(...this.#diffs) - this.zero; }
+
+  // A simple struck-string sound: a few overtones that fade, faster for high notes.
+  #note({midi, t, off}) {
+    const ctx = this.#ctx, at = Math.max(t + this.zero, ctx.currentTime), end = Math.max(off + this.zero, at + .05);
+    const f = 440 * 2 ** ((midi - 69) / 12), fade = Math.min(3, Math.max(.35, 2.2 * 2 ** ((60 - midi) / 18)));
+    const g = ctx.createGain(); g.connect(this.#out);
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(1, at + .004);
+    g.gain.setValueAtTime(1, end); g.gain.setTargetAtTime(0, end, .06);
+    [[1, .2], [2, .09], [3, .045], [4, .02]].forEach(([h, loud]) => {
+      if (f * h > 9000) return;
+      const o = ctx.createOscillator(), v = ctx.createGain();
+      o.frequency.value = f * h;
+      v.gain.setValueAtTime(loud, at); v.gain.setTargetAtTime(0, at, fade / h ** .7);
+      o.connect(v).connect(g); o.start(at); o.stop(end + .4);
+    });
+  }
 
   #click(when, kind) {
     const [freq, loud] = {strong: [1760, .9], beat: [1175, .6], sub: [880, .18]}[kind];

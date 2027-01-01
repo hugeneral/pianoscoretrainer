@@ -28,6 +28,13 @@ class MidiInput {
     return outs.length > 0;
   }
 
+  get hasOutput() { return this.#ports('outputs').length > 0; }
+
+  // Plays (velocity above 0) or releases (velocity 0) a key on the piano.
+  sendKey(note, velocity) {
+    for (const out of this.#ports('outputs')) out.send([velocity ? 0x90 : 0x80, note, velocity]);
+  }
+
   #ports(kind) {
     const list = [];
     this.#access?.[kind].forEach(p => { if (p.state !== 'disconnected') list.push(p); });

@@ -66,6 +66,18 @@ const Timing = {
     return list;
   },
 
+  // The notes to sound when listening: [{midi, t, off}]
+  sounding(expected) {
+    const list = expected.map(e => ({midi: e.midi, t: e.t, off: e.t + Math.max(.09, e.dur * (e.short ? .5 : .95))})).sort((a, b) => a.t - b.t);
+    const last = new Map();
+    for (const n of list) {
+      const p = last.get(n.midi);
+      if (p && p.off > n.t - .03) p.off = Math.max(p.t + .03, n.t - .03); // let go before the same key is played again
+      last.set(n.midi, n);
+    }
+    return list;
+  },
+
   // played: [{midi, t, off}]. Returns what happened to every expected and played note.
   grade(expected, played, plan, {tolerance = .1, hold = false, until = Infinity} = {}) {
     const reach = Math.max(tolerance + .05, Math.min(.35, Math.max(.2, plan.beat / 2)));

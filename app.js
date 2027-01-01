@@ -6,8 +6,8 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('pst-' + k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('pst-' + k, JSON.stringify(v)); } catch {} }
 };
-const prefs = {hand: 'RL', layout: 'page', chord: 'fix', loop: false, screenKeys: false, size: 45, perLine: 0, mode: 'practice', countBars: 1, strict: .1, hold: false, marker: true, delay: null, lineGap: 10, handGap: 12, ...store.get('prefs', {})};
-// run: a practice run. take: a metronome run. At most one of them exists.
+const prefs = {hand: 'RL', layout: 'page', chord: 'fix', loop: false, screenKeys: false, size: 45, perLine: 0, mode: 'practice', countBars: 1, strict: .1, hold: false, marker: true, delay: null, sound: 'piano', lineGap: 10, handGap: 12, ...store.get('prefs', {})};
+// run: a practice run. take: a metronome run or listening. At most one of them exists.
 let toolkit, score, run = null, take = null, from = 0, to = 0, tapStart = null, bars = [], lastSystem = null, drawn = null;
 
 const busy = () => !!(run && !run.done) || !!(take && !take.done) || calibrating;
@@ -216,7 +216,7 @@ function finish() {
 
 function stop() {
   calibrating = false;
-  if (take && !take.done && metronome.running && musicTime() > .5) return finishTake(musicTime());
+  if (take && !take.done && !take.listen && metronome.running && musicTime() > .5) return finishTake(musicTime());
   endTake(); take = null; run = null; wake?.release(); wake = null;
   if (score && bars.length) { paint(); controls(); }
 }
@@ -246,6 +246,34 @@ async function startTake() {
   $('settings').hidden = true; $('more').setAttribute('aria-expanded', false);
   controls(); take.keys = keyframes(); paint(); lastSystem = null; follow();
   metronome.start(plan.clicks);
+  navigator.wakeLock?.request('screen').then(w => { if (take && !take.done) wake = w; else w.release(); }).catch(() => {});
+  requestAnimationFrame(frame);
+}
+
+// Plays the chosen bars on the piano, or on this device if there is no piano.
+async function listen() {
+  const steps = MusicXML.steps(score, from, to, prefs.hand);
+  if (!steps.length) return say('There are no notes to play for that hand in these bars.');
+  clear(); say('');
+  try { await metronome.prepare(); await connect(true); } catch (e) { return say(e.message); }
+  const plan = Timing.plan(score, from, to, {speed: score.speed}), notes = Timing.sounding(Timing.expected(steps, plan));
+  const begin = Math.min(0, notes[0].t), onPiano = prefs.sound === 'piano' && piano.hasOutput;
+  take = {plan, listen: true, done: false, target: null};
+  $('settings').hidden = true; $('more').setAttribute('aria-expanded', false);
+  controls(); take.keys = keyframes(); paint(); lastSystem = null; follow();
+  metronome.start([], onPiano ? [] : notes, begin);
+  if (onPiano) {
+    const me = take;
+    me.down = new Set();
+    me.keyEvents = notes.flatMap(n => [{t: n.t, midi: n.midi, v: 72}, {t: n.off, midi: n.midi, v: 0}]).sort((a, b) => a.t - b.t || a.v - b.v);
+    let i = 0;
+    me.timer = setInterval(() => {
+      for (const t = metronome.at(); i < me.keyEvents.length && me.keyEvents[i].t <= t; i++) {
+        const {midi, v} = me.keyEvents[i];
+        piano.sendKey(midi, v); v ? me.down.add(midi) : me.down.delete(midi);
+      }
+    }, 5);
+  }
   navigator.wakeLock?.request('screen').then(w => { if (take && !take.done) wake = w; else w.release(); }).catch(() => {});
   requestAnimationFrame(frame);
 }
@@ -281,8 +309,13 @@ function position(t) {
 function frame() {
   if (!take || take.done) return;
   if (!metronome.running) { clear(); paint(); controls(); return say('The sound was interrupted, so the run was stopped.'); }
-  const t = musicTime(), {plan} = take;
-  if (t > plan.end + .5) return finishTake();
+  // The piano plays straight away, so only sound from this device is heard late.
+  const t = take.keyEvents ? metronome.at() : musicTime(), {plan} = take;
+  if (t > plan.end + .5) {
+    if (!take.listen) return finishTake();
+    if (prefs.loop) return listen();
+    clear(); paint(); controls(); lastSystem = null; return follow();
+  }
   let label = '';
   if (t < -.05) for (const c of plan.clicks) { if (c.t > t || c.t >= -1e-3) break; if (c.label) label = c.label; }
   $('count').hidden = !label; $('count').textContent = label;
@@ -307,15 +340,16 @@ function frame() {
 
 function noteIn(midi, at) {
   if (calibrating) tapTimes.push(metronome.at(at));
-  if (take && !take.done) take.played.push({midi, t: musicTime(at)});
+  if (take && !take.done && !take.listen) take.played.push({midi, t: musicTime(at)});
 }
 function noteOut(midi, at) {
-  if (!take || take.done) return;
+  if (!take || take.done || take.listen) return;
   const p = take.played.findLast(x => x.midi === midi && x.off === undefined);
   if (p) p.off = musicTime(at);
 }
 
 function endTake() {
+  if (take?.keyEvents) { clearInterval(take.timer); take.down.forEach(n => piano.sendKey(n, 0)); take.down.clear(); }
   metronome.stop(); clearTimeout(loopTimer); loopTimer = 0;
   $('count').hidden = true; $('cursor')?.remove();
   wake?.release(); wake = null;
@@ -395,9 +429,9 @@ function controls() {
   $('start').textContent = playing || loopTimer ? 'Stop' : 'Start';
   $('skip').hidden = !(run && !run.done);
   $('mode').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === prefs.mode));
-  $('tempo').hidden = prefs.mode !== 'metronome';
+  $('countdown').hidden = prefs.mode !== 'metronome';
   if (score) { const t = tempo(); $('unit').textContent = `${t.name} =`; $('bpm').value = Math.round(t.base * score.speed); }
-  for (const id of ['countBars', 'strict']) $(id).value = prefs[id];
+  for (const id of ['countBars', 'strict', 'sound']) $(id).value = prefs[id];
   for (const id of ['hold', 'marker']) $(id).checked = prefs[id];
   $('delay').textContent = prefs.delay === null ? 'not measured' : `${prefs.delay} ms`;
   $('calibrate').disabled = playing;
@@ -459,6 +493,10 @@ $('bpm').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
 $('slower').onclick = () => setBpm(Math.round(tempo().base * score.speed) - 4);
 $('faster').onclick = () => setBpm(Math.round(tempo().base * score.speed) + 4);
 $('countBars').onchange = e => pref('countBars', +e.target.value);
+$('listen').onclick = listen;
+$('help').onclick = () => { if (busy() || loopTimer) stop(); $('about').showModal(); $('about').scrollTop = 0; };
+$('about').onclick = e => { if (e.target === $('about')) $('about').close(); };
+$('sound').onchange = e => pref('sound', e.target.value);
 $('strict').onchange = e => pref('strict', +e.target.value);
 $('hold').onchange = e => pref('hold', e.target.checked);
 $('marker').onchange = e => { pref('marker', e.target.checked); if (!prefs.marker) $('cursor')?.remove(); };

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Piano score trainer</title>
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 <header>
@@ -12,6 +12,7 @@
     <h1 id="title">Piano score trainer</h1>
     <button id="midi"><i></i><span>Connect piano</span></button>
     <button id="open" class="setup">Open score</button>
+    <button id="help">Help</button>
     <input id="file" type="file" hidden>
   </div>
   <div class="row" id="controls">
@@ -19,7 +20,7 @@
       <button data-v="practice">Practice</button><button data-v="metronome">Metronome</button></span>
     <span class="group setup" id="tempo"><span id="unit"></span>
       <button id="slower" aria-label="Slower">−</button><input id="bpm" class="num" inputmode="numeric" autocomplete="off" enterkeyhint="done" aria-label="Beats per minute"><button id="faster" aria-label="Faster">+</button>
-      <select id="countBars" aria-label="Countdown"><option value="1">1 bar countdown</option><option value="2">2 bars countdown</option></select></span>
+      </span><span class="group setup" id="countdown"><select id="countBars" aria-label="Countdown"><option value="1">1 bar countdown</option><option value="2">2 bars countdown</option></select></span>
     <span class="group setup">Bars
       <input id="from" class="num" inputmode="numeric" autocomplete="off" enterkeyhint="next" aria-label="First bar"> to
       <input id="to" class="num" inputmode="numeric" autocomplete="off" enterkeyhint="done" aria-label="Last bar">
@@ -31,6 +32,7 @@
     <span class="seg" id="layout" role="group" aria-label="Score view">
       <button data-v="page">Page</button><button data-v="line">Line</button></span>
     <button id="more" aria-expanded="false">Settings</button>
+    <button id="listen" class="setup">Listen</button>
     <button id="skip" hidden>Skip</button>
     <button id="start">Start</button>
   </div>
@@ -38,6 +40,7 @@
   <div class="row" id="settings" hidden>
     <label>After a wrong chord note
       <select id="chord"><option value="fix">fix only the wrong note</option><option value="replay">replay the whole chord</option></select></label>
+    <label>Listen through <select id="sound"><option value="piano">the piano, if connected</option><option value="device">this iPad or phone</option></select></label>
     <label>Timing <select id="strict"><option value="0.15">easy</option><option value="0.1">normal</option><option value="0.06">strict</option></select></label>
     <label><input type="checkbox" id="hold"> Count how long notes are held</label>
     <label><input type="checkbox" id="marker"> Show position while playing</label>
@@ -55,12 +58,53 @@
 <main id="view"><div id="sheet"></div></main>
 <div id="count" aria-hidden="true" hidden></div>
 <div id="keys" hidden></div>
+<dialog id="about">
+<h2>How to use this app</h2>
+<h3>First time: get MIDIWeb Browser</h3>
+<p>Safari and Chrome on iPad and iPhone can't talk to a piano, so this app needs a free browser that can.</p>
+<ol>
+<li>Install <a href="https://apps.apple.com/app/midiweb-browser/id6757226617">MIDIWeb Browser</a> from the App Store. It needs iPadOS or iOS 17.6 or later.</li>
+<li>Open this address in it: <b>hugeneral.github.io/pianoscoretrainer</b></li>
+<li>Connect the piano with a USB cable, turn it on, and tap <b>Connect piano</b>. The dot turns green.</li>
+</ol>
+<p>On a computer, Chrome or Edge works without installing anything.</p>
+<h3>Open a score and choose bars</h3>
+<ul>
+<li><b>Open score</b> takes MusicXML files: .musicxml, .xml or .mxl. PDF files don't work.</li>
+<li>Type the first and last bar, or tap them on the score. <b>Save section</b> keeps the ones you use often, and they can overlap.</li>
+<li>Choose <b>Left</b>, <b>Both</b> or <b>Right</b> hand.</li>
+</ul>
+<h3>Listen</h3>
+<p><b>Listen</b> plays the chosen bars and hands at the speed shown. It uses the piano if one is connected. You can change that in Settings.</p>
+<h3>Practice mode</h3>
+<p>Play the <b class="c-next">blue</b> notes at your own pace. The music waits until they are right.</p>
+<ul>
+<li><b class="c-missing">Red note with a letter:</b> the key you pressed by mistake.</li>
+<li><b class="c-missing">Red circle:</b> a note you still need to play.</li>
+<li><b class="c-ok">Green:</b> right first time. <b class="c-fixed">Orange:</b> corrected or skipped.</li>
+</ul>
+<h3>Metronome mode</h3>
+<p>After the countdown, play along with the clicks. The music doesn't stop for mistakes, and you get a score at the end.</p>
+<ul>
+<li>A right note on time is 1 point, and early or late is half a point. Each wrong or extra note takes off half a point.</li>
+<li><b class="c-fixed">Orange with ← or →:</b> played early or late. <b class="c-missing">Red circle:</b> missed.</li>
+<li>Do the <b>Timing check</b> in Settings once on each device, so sound delay doesn't cost you points.</li>
+</ul>
+<h3>If something doesn't work</h3>
+<ul>
+<li><b>No piano found:</b> use the piano's USB Computer port, not USB Memory. Unplug the cable, plug it back in and tap Connect piano.</li>
+<li><b>No sound from the iPad or phone:</b> turn up its volume, and check that sound isn't going to headphones or the piano.</li>
+<li><b>Score hard to read:</b> change the size, bars per line and spacing in Settings.</li>
+</ul>
+<p>Repeats and trills are ignored for now. Scores are drawn with <a href="https://www.verovio.org">Verovio</a>.</p>
+<form method="dialog"><button>Close</button></form>
+</dialog>
 <script src="https://cdn.jsdelivr.net/npm/verovio@6.4.1/dist/verovio-toolkit-wasm.js" defer></script>
-<script src="midi-input.js?v=8" defer></script>
-<script src="musicxml.js?v=8" defer></script>
-<script src="practice.js?v=8" defer></script>
-<script src="timing.js?v=8" defer></script>
-<script src="metronome.js?v=8" defer></script>
-<script src="app.js?v=8" defer></script>
+<script src="midi-input.js?v=9" defer></script>
+<script src="musicxml.js?v=9" defer></script>
+<script src="practice.js?v=9" defer></script>
+<script src="timing.js?v=9" defer></script>
+<script src="metronome.js?v=9" defer></script>
+<script src="app.js?v=9" defer></script>
 </body>
 </html>

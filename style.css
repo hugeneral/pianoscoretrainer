@@ -48,3 +48,9 @@ g.note.missing,g.note.missing *{fill:var(--red);stroke:var(--red);color:var(--re
 #count{position:fixed;left:50%;top:60%;transform:translate(-50%,-50%);font-size:120px;font-weight:700;line-height:1;color:var(--blue);background:#ffffffd9;border-radius:24px;padding:12px 36px;pointer-events:none;z-index:5}
 #cursor{position:absolute;left:0;top:0;width:22px;margin-left:-5px;background:#1565d830;border-radius:6px;pointer-events:none;will-change:transform}
 .tag{position:absolute;pointer-events:none;color:var(--amber);font-size:14px;font-weight:700;line-height:1;transform:translateX(-50%);white-space:nowrap;text-shadow:0 0 3px #fff,0 0 3px #fff}
+dialog{border:0;border-radius:12px;padding:20px 24px calc(20px + env(safe-area-inset-bottom));width:min(680px,calc(100vw - 24px));max-height:88dvh;overflow:auto;color:var(--ink);line-height:1.5}
+dialog::backdrop{background:#0008}
+dialog h2{font-size:24px;margin:0 0 8px}dialog h3{font-size:18px;margin:20px 0 4px}dialog p{margin:4px 0 8px}dialog ul,dialog ol{margin:4px 0;padding-left:22px}dialog li{margin:4px 0}
+dialog a{color:var(--blue)}dialog form{position:sticky;bottom:0;padding-top:12px}dialog form button{background:var(--ink);color:#fff;width:100%}
+.c-next{color:var(--blue)}.c-missing{color:var(--red)}.c-ok{color:var(--green)}.c-fixed{color:var(--amber)}
+#listen{margin-left:auto}#listen+#skip+#start{margin-left:0}.busy #start{margin-left:auto}.busy #skip:not([hidden])+#start{margin-left:0}
