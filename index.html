@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Piano score trainer</title>
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
 <header>
@@ -66,7 +66,7 @@
 <p id="clickTip"></p>
 <div id="pulse" aria-hidden="true"></div>
 <p><b>By eye and ear:</b> move the delay until the flash and the click happen together.</p>
-<div class="row"><button id="lagLess" aria-label="5 ms less">−</button><input id="lag" type="range" min="0" max="600" step="5" aria-label="Delay in milliseconds"><button id="lagMore" aria-label="5 ms more">+</button><b id="lagText"></b></div>
+<div class="row"><button id="lagLess" aria-label="5 ms less">−</button><input id="lag" type="range" min="0" max="600" step="5" aria-label="Delay in milliseconds"><button id="lagMore" aria-label="5 ms more">+</button><b id="lagText"></b><button id="resetLag">Reset</button></div>
 <p><b>Or measure it:</b> look away from the flash and play any one piano key exactly with each click.</p>
 <div class="row"><span id="tapInfo" role="status"></span><button id="useTaps" hidden></button></div>
 <p>This is saved on this device. Do it again only if you change how you listen, such as from speaker to Bluetooth.</p>
@@ -89,7 +89,7 @@
 <li>Choose <b>Left</b>, <b>Both</b> or <b>Right</b> hand.</li>
 </ul>
 <h3>Listen</h3>
-<p><b>Listen</b> plays the chosen bars and hands at the speed shown. It uses the piano if one is connected. In Settings you can change that, or turn off the metronome click.</p>
+<p><b>Listen</b> plays the chosen bars and hands at the speed shown. It uses the piano if one is connected. The metronome click comes from the same place as the notes. In Settings you can change where it plays, or turn off the click.</p>
 <h3>Practice mode</h3>
 <p>Play the <b class="c-next">blue</b> notes at your own pace. The music waits until they are right.</p>
 <ul>
@@ -112,7 +112,7 @@
 <li><b>Measure it:</b> look away from the flash and play any one key exactly with each click. After 8 even notes, tap <b>Use … ms</b>. The app takes the middle value of your last notes, so one bad note doesn't matter.</li>
 <li><b>Check it:</b> the flash and the click should now happen together. If not, adjust with − and +.</li>
 </ol>
-<p>The delay is saved on this device. Do it again only if you change how you listen. If the delay is large, choose the piano as the <b>Metronome sound</b> on the same screen: the piano then makes the click itself, with almost no delay.</p>
+<p>The delay is saved on this device. Do it again only if you change how you listen. <b>Reset</b> sets it back to zero. If the delay is large, choose the piano as the <b>Metronome sound</b> on the same screen: the piano then makes the click itself, with almost no delay.</p>
 <h3>If something doesn't work</h3>
 <ul>
 <li><b>No piano found:</b> use the piano's USB Computer port, not USB Memory. Unplug the cable, plug it back in and tap Connect piano.</li>
@@ -123,11 +123,11 @@
 <form method="dialog"><button>Close</button></form>
 </dialog>
 <script src="https://cdn.jsdelivr.net/npm/verovio@6.4.1/dist/verovio-toolkit-wasm.js" defer></script>
-<script src="midi-input.js?v=12" defer></script>
-<script src="musicxml.js?v=12" defer></script>
-<script src="practice.js?v=12" defer></script>
-<script src="timing.js?v=12" defer></script>
-<script src="metronome.js?v=12" defer></script>
-<script src="app.js?v=12" defer></script>
+<script src="midi-input.js?v=13" defer></script>
+<script src="musicxml.js?v=13" defer></script>
+<script src="practice.js?v=13" defer></script>
+<script src="timing.js?v=13" defer></script>
+<script src="metronome.js?v=13" defer></script>
+<script src="app.js?v=13" defer></script>
 </body>
 </html>

@@ -278,10 +278,10 @@ async function listen() {
   take = {plan, listen: true, done: false, target: null};
   $('settings').hidden = true; $('more').setAttribute('aria-expanded', false);
   controls(); take.keys = keyframes(); paint(); lastSystem = null; follow();
-  // Sound from this device can be heard late, so its clicks start early when the piano plays the notes.
-  const byPiano = onPiano && clickRoute() === 'piano', early = onPiano && !byPiano ? lag : 0;
-  const clicks = prefs.listenClick ? plan.clicks.filter(c => c.t > -1e-3).map(c => ({...c, t: c.t - early})) : [];
-  metronome.start(clicks, onPiano ? [] : notes, begin - early, byPiano ? clicker() : null);
+  // The click is made in the same place as the notes, so the two cannot drift apart whatever the sound delay is.
+  const clicks = prefs.listenClick ? plan.clicks.filter(c => c.t > -1e-3) : [];
+  const style = prefs.clickBy === 'drum' ? 'drum' : 'note';
+  metronome.start(clicks, onPiano ? [] : notes, begin, onPiano ? kind => piano.click(kind, style) : null);
   if (onPiano) {
     const me = take;
     me.down = new Set();
@@ -457,6 +457,7 @@ $('useTaps').onclick = () => setLag(sync.measured);
 $('lag').oninput = e => setLag(+e.target.value);
 $('lagLess').onclick = () => setLag(lag * 1000 - 5);
 $('lagMore').onclick = () => setLag(lag * 1000 + 5);
+$('resetLag').onclick = () => { pref('delays', {}); startSync(); };
 $('clickBy').onchange = e => { pref('clickBy', e.target.value); startSync(); };
 $('sync').onclose = () => { setLag(lag * 1000); sync = null; metronome.stop(); controls(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden && sync) $('sync').close();
