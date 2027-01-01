@@ -61,6 +61,7 @@ function load(text, name) {
 function draw() {
   if (!score) return;
   const line = prefs.layout === 'line', s = prefs.size;
+  view.style.overflowX = line ? 'auto' : 'hidden';
   toolkit.setOptions({
     breaks: line ? 'none' : 'auto', scale: s, header: 'none', footer: 'none',
     pageWidth: Math.round(Math.max(320, view.clientWidth) * 100 / s), pageHeight: 60000,
@@ -159,7 +160,7 @@ function wrongNote(midi, heads) {
   let svg = `<ellipse cx="${left}" cy="${y}" rx="${gap * .65}" ry="${gap * .48}" fill="var(--red)" transform="rotate(-20 ${left} ${y})"/>`;
   for (let l = bottom + gap; l <= y + 1; l += gap) svg += ledger(left, l, gap);
   for (let l = top - gap; l >= y - 1; l -= gap) svg += ledger(left, l, gap);
-  svg += `<text x="${left + gap}" y="${y + gap * .6}" font-size="${Math.max(15, gap * 1.9)}" font-weight="700" fill="var(--red)">${s.name}${s.sign}</text>`;
+  svg += `<text x="${left + gap}" y="${y + gap * .6}" font-size="${Math.max(15, gap * 1.9)}" font-weight="700" fill="var(--red)" stroke="#fff" stroke-width="4" paint-order="stroke">${s.name}${s.sign}</text>`;
   sheet.insertAdjacentHTML('beforeend', `<svg class="bad" style="position:absolute;left:0;top:0" width="1" height="1">${svg}</svg>`);
 }
 const ledger = (x, y, g) => `<path d="M${x - g} ${y}h${2 * g}" stroke="var(--red)" stroke-width="1.5"/>`;
@@ -188,6 +189,7 @@ function start() {
   run = new Practice(steps, {replayChord: prefs.chord === 'replay'});
   run.onChange = () => { paint(); follow(); };
   run.onDone = finish;
+  $('settings').hidden = true; $('more').setAttribute('aria-expanded', false);
   say(''); controls(); paint(); lastSystem = null; follow();
   navigator.wakeLock?.request('screen').then(w => { if (run) wake = w; else w.release(); }).catch(() => {});
 }
