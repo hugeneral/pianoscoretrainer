@@ -1,0 +1,57 @@
+// The only file that knows how MIDI reaches the app.
+// To move to a native shell later, write another class with the same
+// methods and callbacks, backed by the native plugin, and swap it in.
+class MidiInput {
+  onNoteOn = () => {};   // {note, velocity, delay}  delay in ms, or null if unknown
+  onNoteOff = () => {};  // {note}
+  onPedal = () => {};    // {value} 0-127, right (sustain) pedal
+  onDevices = () => {};  // {inputs: [names], outputs: [names]}
+  #access = null;
+
+  async connect() {
+    if (!navigator.requestMIDIAccess)
+      throw new Error('This browser has no MIDI support. On iPad, open this page in MIDIWeb Browser.');
+    if (!this.#access) {
+      try { this.#access = await navigator.requestMIDIAccess(); }
+      catch (e) { throw new Error('MIDI access was refused: ' + (e?.message || e)); }
+      this.#access.onstatechange = () => this.#attach();
+    }
+    this.#attach();
+  }
+
+  playNote(note, velocity, ms) {
+    const outs = this.#ports('outputs');
+    for (const out of outs) {
+      out.send([0x90, note, velocity]);
+      setTimeout(() => out.send([0x80, note, 0]), ms);
+    }
+    return outs.length > 0;
+  }
+
+  #ports(kind) {
+    const list = [];
+    this.#access?.[kind].forEach(p => { if (p.state !== 'disconnected') list.push(p); });
+    return list;
+  }
+
+  #last = '';
+  #attach() {
+    const inputs = this.#ports('inputs'), outputs = this.#ports('outputs');
+    for (const p of inputs) p.onmidimessage = e => this.#message(e);
+    // Opening a port fires statechange again, so report only real changes.
+    const key = JSON.stringify([inputs, outputs].map(l => l.map(p => p.id)));
+    if (key === this.#last && inputs.length) return;
+    this.#last = key;
+    this.onDevices({inputs: inputs.map(p => p.name || 'unnamed'), outputs: outputs.map(p => p.name || 'unnamed')});
+  }
+
+  #message(e) {
+    const [status, a, b] = e.data, type = status & 0xf0;
+    if (status >= 0xf0) return; // clock, active sensing, sysex
+    const d = performance.now() - e.timeStamp;
+    const delay = e.timeStamp > 0 && d >= 0 && d < 5000 ? d : null;
+    if (type === 0x90 && b > 0) this.onNoteOn({note: a, velocity: b, delay});
+    else if (type === 0x80 || type === 0x90) this.onNoteOff({note: a});
+    else if (type === 0xb0 && a === 64) this.onPedal({value: b});
+  }
+}
