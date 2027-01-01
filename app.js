@@ -6,12 +6,12 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('pst-' + k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('pst-' + k, JSON.stringify(v)); } catch {} }
 };
-const prefs = {hand: 'RL', layout: 'page', chord: 'fix', loop: false, screenKeys: false, size: 45, perLine: 0, mode: 'practice', countBars: 1, strict: .1, hold: false, marker: true, delay: null, sound: 'piano', lineGap: 10, handGap: 12, ...store.get('prefs', {})};
+const prefs = {hand: 'RL', layout: 'page', chord: 'fix', loop: false, screenKeys: false, size: 45, perLine: 0, mode: 'practice', countBars: 1, strict: .1, hold: false, marker: true, delays: {}, clickBy: 'device', listenClick: true, sound: 'piano', lineGap: 10, handGap: 12, ...store.get('prefs', {})};
 // run: a practice run. take: a metronome run or listening. At most one of them exists.
 let toolkit, score, run = null, take = null, from = 0, to = 0, tapStart = null, bars = [], lastSystem = null, drawn = null;
 
-const busy = () => !!(run && !run.done) || !!(take && !take.done) || calibrating;
-let calibrating = false;
+const busy = () => !!(run && !run.done) || !!(take && !take.done);
+let sync = null, lag = 0;
 
 // ---------- messages ----------
 function say(text, good = false) {
@@ -227,7 +227,6 @@ function finish() {
 }
 
 function stop() {
-  calibrating = false;
   if (take && !take.done && !take.listen && metronome.running && musicTime() > .5) return finishTake(musicTime());
   endTake(); take = null; run = null; wake?.release(); wake = null;
   if (score && bars.length) { paint(); controls(); }
@@ -235,8 +234,12 @@ function stop() {
 
 // ---------- metronome mode ----------
 const metronome = new Metronome();
-let loopTimer = 0, tapTimes = [];
-const musicTime = at => metronome.at(at) - (prefs.delay ?? 0) / 1000;
+let loopTimer = 0;
+const musicTime = at => metronome.at(at) - lag;
+// The click comes from the piano only if one is connected. Each way of making it has its own delay.
+const clickRoute = () => prefs.clickBy !== 'device' && piano.hasOutput ? 'piano' : 'device';
+const delayOf = route => prefs.delays[route] ?? null;
+const clicker = () => clickRoute() === 'piano' ? kind => piano.click(kind, prefs.clickBy) : null;
 
 function tempo() {
   const unit = Timing.beat(score.measures[from]).unit;
@@ -251,13 +254,14 @@ function setBpm(v) {
 async function startTake() {
   const steps = MusicXML.steps(score, from, to, prefs.hand);
   if (!steps.length) return say('There are no notes to play for that hand in these bars.');
-  clear(); say(''); connect(true);
-  try { await metronome.prepare(); } catch (e) { return say(e.message); }
+  clear(); say('');
+  try { await metronome.prepare(); await connect(true); } catch (e) { return say(e.message); }
+  lag = (delayOf(clickRoute()) ?? 0) / 1000;
   const plan = Timing.plan(score, from, to, {speed: score.speed, countBars: prefs.countBars});
   take = {plan, expected: Timing.expected(steps, plan), played: [], done: false, target: null};
   $('settings').hidden = true; $('more').setAttribute('aria-expanded', false);
   controls(); take.keys = keyframes(); paint(); lastSystem = null; follow();
-  metronome.start(plan.clicks);
+  metronome.start(plan.clicks, [], plan.start, clicker());
   navigator.wakeLock?.request('screen').then(w => { if (take && !take.done) wake = w; else w.release(); }).catch(() => {});
   requestAnimationFrame(frame);
 }
@@ -270,10 +274,14 @@ async function listen() {
   try { await metronome.prepare(); await connect(true); } catch (e) { return say(e.message); }
   const plan = Timing.plan(score, from, to, {speed: score.speed}), notes = Timing.sounding(Timing.expected(steps, plan));
   const begin = Math.min(0, notes[0].t), onPiano = prefs.sound === 'piano' && piano.hasOutput;
+  lag = (delayOf('device') ?? 0) / 1000;
   take = {plan, listen: true, done: false, target: null};
   $('settings').hidden = true; $('more').setAttribute('aria-expanded', false);
   controls(); take.keys = keyframes(); paint(); lastSystem = null; follow();
-  metronome.start([], onPiano ? [] : notes, begin);
+  // Sound from this device can be heard late, so its clicks start early when the piano plays the notes.
+  const byPiano = onPiano && clickRoute() === 'piano', early = onPiano && !byPiano ? lag : 0;
+  const clicks = prefs.listenClick ? plan.clicks.filter(c => c.t > -1e-3).map(c => ({...c, t: c.t - early})) : [];
+  metronome.start(clicks, onPiano ? [] : notes, begin - early, byPiano ? clicker() : null);
   if (onPiano) {
     const me = take;
     me.down = new Set();
@@ -351,7 +359,7 @@ function frame() {
 }
 
 function noteIn(midi, at) {
-  if (calibrating) tapTimes.push(metronome.at(at));
+  if (sync) syncTap(metronome.at(at));
   if (take && !take.done && !take.listen) take.played.push({midi, t: musicTime(at)});
 }
 function noteOut(midi, at) {
@@ -379,7 +387,7 @@ function finishTake(until) {
   if (c.late) bits.push(`${c.late} late`);
   if (c.short) bits.push(`${c.short} let go too soon`);
   let text = `Score: ${r.percent}%${until ? ' (up to where you stopped)' : ''}\n${bits.join(', ')}.`;
-  if (ms >= 40) text += `\nOverall you were about ${ms} ms ${r.drift > 0 ? 'late' : 'early'}.` + (prefs.delay === null ? ' If it felt in time to you, run the Timing check in Settings.' : '');
+  if (ms >= 40) text += `\nOverall you were about ${ms} ms ${r.drift > 0 ? 'late' : 'early'}.` + (delayOf(clickRoute()) === null ? ' If it felt in time to you, use Sync sound in Settings.' : '');
   say(text, r.percent >= 90);
   if (prefs.loop && !until) loopTimer = setTimeout(() => { loopTimer = 0; startTake(); }, 5000);
   controls(); paint(); lastSystem = null; follow();
@@ -404,27 +412,55 @@ function paintResult() {
   }
 }
 
-// Measures how late clicks are heard plus how late keys arrive, as one number.
-async function calibrate() {
-  clear(); paint(); connect(true);
-  try { await metronome.prepare(); } catch (e) { return say(e.message); }
-  const gap = .75, clicks = Array.from({length: 16}, (_, i) => ({t: i * gap, kind: i % 4 ? 'beat' : 'strong'}));
-  tapTimes = []; calibrating = true; controls();
-  say('Timing check: play any one key exactly with each click, until the clicks stop.');
-  metronome.start(clicks);
-  loopTimer = setTimeout(() => {
-    loopTimer = 0; calibrating = false; metronome.stop();
-    const off = tapTimes.filter(t => t > 2.5 * gap).map(t => t - Math.round(t / gap) * gap).sort((a, b) => a - b);
-    if (off.length < 8) say('Not enough notes were heard. Connect the piano and try again.');
-    else {
-      const mid = off[off.length >> 1], spread = off[Math.floor(off.length * .8)] - off[Math.floor(off.length * .2)];
-      if (spread > .12) say('The notes were too uneven to measure. Please try again.');
-      else { pref('delay', Math.round(mid * 1000)); say(`Done. The delay on this device is ${prefs.delay} ms, and scores now allow for it.`, true); }
-    }
-    controls();
-  }, 16 * gap * 1000 + 600);
+// ---------- matching what you hear with what you see ----------
+const GAP = 1;
+async function openSync() {
+  clear(); paint(); say('');
+  try { await metronome.prepare(); await connect(true); } catch (e) { return say(e.message); }
+  $('clickBy').value = prefs.clickBy;
+  $('sync').showModal();
+  startSync();
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden && (take || calibrating)) { calibrating = false; if (!take?.done) { clear(); paint(); } else endTake(); controls(); } });
+function startSync() {
+  sync = {taps: []};
+  const noPiano = prefs.clickBy !== 'device' && !piano.hasOutput;
+  $('clickTip').textContent = noPiano ? 'No piano is connected, so the click comes from this device for now.'
+    : prefs.clickBy === 'device' ? 'Is the click late in the piano headphones? Let the piano make it instead: that has almost no delay.'
+    : 'If you hear nothing, try the other piano sound.';
+  setLag(delayOf(clickRoute()) ?? 0, false); syncTap();
+  metronome.start(Array.from({length: 1200}, (_, i) => ({t: i * GAP, kind: i % 4 ? 'beat' : 'strong'})), [], 0, clicker());
+  const me = sync, flash = () => {
+    if (sync !== me) return;
+    const t = metronome.at() - lag, phase = ((t % GAP) + GAP) % GAP;
+    $('pulse').classList.toggle('lit', t >= 0 && phase < .1);
+    requestAnimationFrame(flash);
+  };
+  flash();
+}
+function setLag(ms, save = true) {
+  ms = Math.min(600, Math.max(0, Math.round(ms))); lag = ms / 1000;
+  $('lag').value = ms; $('lagText').textContent = ms + ' ms';
+  if (save) pref('delays', {...prefs.delays, [clickRoute()]: ms});
+}
+// Each played key is compared with the click just before it, allowing for playing slightly early.
+function syncTap(t) {
+  const taps = sync.taps, NEED = 8;
+  if (t > 1.5 * GAP) taps.push(t - Math.floor((t + .2) / GAP) * GAP);
+  if (taps.length > 12) taps.shift();
+  const s = [...taps].sort((a, b) => a - b), mid = s[s.length >> 1], even = s[Math.floor(s.length * .8)] - s[Math.floor(s.length * .2)] < .12;
+  const ready = taps.length >= NEED && even;
+  $('useTaps').hidden = !ready;
+  if (ready) { sync.measured = Math.max(0, Math.round(mid * 1000)); $('useTaps').textContent = `Use ${sync.measured} ms`; }
+  $('tapInfo').textContent = ready ? `Measured: ${sync.measured} ms` : taps.length < NEED ? `${taps.length} of ${NEED} notes heard` : 'The notes are a bit uneven. Keep going.';
+}
+$('useTaps').onclick = () => setLag(sync.measured);
+$('lag').oninput = e => setLag(+e.target.value);
+$('lagLess').onclick = () => setLag(lag * 1000 - 5);
+$('lagMore').onclick = () => setLag(lag * 1000 + 5);
+$('clickBy').onchange = e => { pref('clickBy', e.target.value); startSync(); };
+$('sync').onclose = () => { setLag(lag * 1000); sync = null; metronome.stop(); controls(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden && sync) $('sync').close();
+  if (document.hidden && take) { if (!take?.done) { clear(); paint(); } else endTake(); controls(); } });
 
 // ---------- controls ----------
 function controls() {
@@ -444,8 +480,9 @@ function controls() {
   $('countdown').hidden = prefs.mode !== 'metronome';
   if (score) { const t = tempo(); $('unit').textContent = `${t.name} =`; $('bpm').value = Math.round(t.base * score.speed); }
   for (const id of ['countBars', 'strict', 'sound']) $(id).value = prefs[id];
-  for (const id of ['hold', 'marker']) $(id).checked = prefs[id];
-  $('delay').textContent = prefs.delay === null ? 'not measured' : `${prefs.delay} ms`;
+  for (const id of ['hold', 'marker', 'listenClick']) $(id).checked = prefs[id];
+  const d = delayOf(clickRoute());
+  $('delay').textContent = d === null ? 'not set' : `${d} ms`;
   $('calibrate').disabled = playing;
   $('chord').value = prefs.chord; $('loop').checked = prefs.loop; $('screenKeys').checked = prefs.screenKeys;
   for (const id of ['perLine', 'lineGap', 'handGap']) $(id).value = prefs[id];
@@ -498,7 +535,7 @@ $('save').onclick = () => {
 $('hand').onclick = e => { const v = e.target.dataset.v; if (v) { clear(); pref('hand', v); paint(); } };
 $('layout').onclick = e => { const v = e.target.dataset.v; if (v && v !== prefs.layout) { pref('layout', v); view.scrollTo(0, 0); draw(); } };
 $('start').onclick = () => busy() || loopTimer ? stop() : start();
-$('mode').onclick = e => { const v = e.target.dataset.v; if (v) { clear(); say(''); pref('mode', v); paint(); } };
+$('mode').onclick = e => { const v = e.target.dataset.v; if (v) { clear(); pref('mode', v); paint(); say(v === 'metronome' && delayOf(clickRoute()) === null ? 'First time on this device? Open Settings and tap Sync sound, so the clicks and the screen match.' : ''); } };
 $('bpm').onchange = e => setBpm(parseInt(e.target.value, 10));
 $('bpm').onfocus = e => setTimeout(() => e.target.select(), 0);
 $('bpm').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
@@ -508,11 +545,12 @@ $('countBars').onchange = e => pref('countBars', +e.target.value);
 $('listen').onclick = listen;
 $('help').onclick = () => { if (busy() || loopTimer) stop(); $('about').showModal(); $('about').scrollTop = 0; };
 $('about').onclick = e => { if (e.target === $('about')) $('about').close(); };
+$('listenClick').onchange = e => pref('listenClick', e.target.checked);
 $('sound').onchange = e => pref('sound', e.target.value);
 $('strict').onchange = e => pref('strict', +e.target.value);
 $('hold').onchange = e => pref('hold', e.target.checked);
 $('marker').onchange = e => { pref('marker', e.target.checked); if (!prefs.marker) $('cursor')?.remove(); };
-$('calibrate').onclick = calibrate;
+$('calibrate').onclick = openSync;
 $('skip').onclick = () => run?.skip();
 $('more').onclick = () => { const s = $('settings'); s.hidden = !s.hidden; $('more').setAttribute('aria-expanded', !s.hidden); };
 $('chord').onchange = e => pref('chord', e.target.value);

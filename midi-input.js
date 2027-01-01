@@ -35,6 +35,16 @@ class MidiInput {
     for (const out of this.#ports('outputs')) out.send([velocity ? 0x90 : 0x80, note, velocity]);
   }
 
+  // A metronome click made by the piano: a wood block on the drum channel, or a very high key.
+  click(kind, style) {
+    const [status, note] = style === 'drum' ? [0x99, kind === 'strong' ? 76 : 77] : [0x90, kind === 'strong' ? 108 : 103];
+    const loud = {strong: 110, beat: 85, sub: 45}[kind];
+    for (const out of this.#ports('outputs')) {
+      out.send([status, note, loud]);
+      setTimeout(() => out.send([status - 0x10, note, 0]), 60);
+    }
+  }
+
   #ports(kind) {
     const list = [];
     this.#access?.[kind].forEach(p => { if (p.state !== 'disconnected') list.push(p); });

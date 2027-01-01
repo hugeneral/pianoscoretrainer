@@ -1,6 +1,6 @@
 // Plays clicks and notes on the device and relates the sound clock to the clock MIDI notes use.
 class Metronome {
-  #ctx; #out; #timer; #diffs = [];
+  #ctx; #out; #timer; #pulse; #diffs = [];
 
   // Must be called from a tap, or the browser keeps the sound off.
   async prepare() {
@@ -14,7 +14,8 @@ class Metronome {
   }
 
   // notes: [{midi, t, off}] to sound on this device. from: where to begin.
-  start(clicks, notes = [], from = clicks[0].t) {
+  // clickOut(kind): makes the clicks elsewhere, such as on the piano, instead of on this device.
+  start(clicks, notes = [], from = clicks[0].t, clickOut = null) {
     this.stop();
     const ctx = this.#ctx;
     this.#out = ctx.createGain(); this.#out.connect(ctx.destination);
@@ -24,14 +25,17 @@ class Metronome {
     const tick = () => {
       this.#diffs.push(performance.now() / 1000 - ctx.currentTime);
       if (this.#diffs.length > 60) this.#diffs.shift();
-      for (; i < clicks.length && clicks[i].t + this.zero < ctx.currentTime + .25; i++)
+      for (; !clickOut && i < clicks.length && clicks[i].t + this.zero < ctx.currentTime + .25; i++)
         if (clicks[i].t + this.zero > ctx.currentTime - .03) this.#click(clicks[i].t + this.zero, clicks[i].kind);
       for (; k < notes.length && notes[k].t + this.zero < ctx.currentTime + .25; k++) this.#note(notes[k]);
     };
     tick(); this.#timer = setInterval(tick, 25);
+    if (clickOut) this.#pulse = setInterval(() => {
+      for (const t = this.at(); i < clicks.length && clicks[i].t <= t; i++) if (clicks[i].t > t - .05) clickOut(clicks[i].kind);
+    }, 4);
   }
 
-  stop() { clearInterval(this.#timer); this.#out?.disconnect(); this.#out = null; }
+  stop() { clearInterval(this.#timer); clearInterval(this.#pulse); this.#out?.disconnect(); this.#out = null; }
 
   get running() { return this.#ctx?.state === 'running'; }
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Piano score trainer</title>
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 <header>
@@ -41,10 +41,11 @@
     <label>After a wrong chord note
       <select id="chord"><option value="fix">fix only the wrong note</option><option value="replay">replay the whole chord</option></select></label>
     <label>Listen through <select id="sound"><option value="piano">the piano, if connected</option><option value="device">this iPad or phone</option></select></label>
+    <label><input type="checkbox" id="listenClick"> Click while listening</label>
     <label>Timing <select id="strict"><option value="0.15">easy</option><option value="0.1">normal</option><option value="0.06">strict</option></select></label>
     <label><input type="checkbox" id="hold"> Count how long notes are held</label>
     <label><input type="checkbox" id="marker"> Show position while playing</label>
-    <span class="group">Sound delay <span id="delay"></span> <button id="calibrate">Timing check</button></span>
+    <span class="group">Sound delay <span id="delay"></span> <button id="calibrate">Sync sound</button></span>
     <label><input type="checkbox" id="loop"> Loop the section</label>
     <label><input type="checkbox" id="screenKeys"> On-screen keyboard</label>
     <span class="group">Score size <button id="smaller" aria-label="Smaller">−</button><button id="bigger" aria-label="Bigger">+</button></span>
@@ -58,6 +59,19 @@
 <main id="view"><div id="sheet"></div></main>
 <div id="count" aria-hidden="true" hidden></div>
 <div id="keys" hidden></div>
+<dialog id="sync">
+<h2>Sync sound and screen</h2>
+<p>Listen the way you normally do, for example with the piano headphones on.</p>
+<label>Metronome sound <select id="clickBy"><option value="device">this iPad or phone</option><option value="drum">the piano, wood block</option><option value="note">the piano, high note</option></select></label>
+<p id="clickTip"></p>
+<div id="pulse" aria-hidden="true"></div>
+<p><b>By eye and ear:</b> move the delay until the flash and the click happen together.</p>
+<div class="row"><button id="lagLess" aria-label="5 ms less">−</button><input id="lag" type="range" min="0" max="600" step="5" aria-label="Delay in milliseconds"><button id="lagMore" aria-label="5 ms more">+</button><b id="lagText"></b></div>
+<p><b>Or measure it:</b> look away from the flash and play any one piano key exactly with each click.</p>
+<div class="row"><span id="tapInfo" role="status"></span><button id="useTaps" hidden></button></div>
+<p>This is saved on this device. Do it again only if you change how you listen, such as from speaker to Bluetooth.</p>
+<form method="dialog"><button>Done</button></form>
+</dialog>
 <dialog id="about">
 <h2>How to use this app</h2>
 <h3>First time: get MIDIWeb Browser</h3>
@@ -75,7 +89,7 @@
 <li>Choose <b>Left</b>, <b>Both</b> or <b>Right</b> hand.</li>
 </ul>
 <h3>Listen</h3>
-<p><b>Listen</b> plays the chosen bars and hands at the speed shown. It uses the piano if one is connected. You can change that in Settings.</p>
+<p><b>Listen</b> plays the chosen bars and hands at the speed shown. It uses the piano if one is connected. In Settings you can change that, or turn off the metronome click.</p>
 <h3>Practice mode</h3>
 <p>Play the <b class="c-next">blue</b> notes at your own pace. The music waits until they are right.</p>
 <ul>
@@ -88,7 +102,7 @@
 <ul>
 <li>A right note on time is 1 point, and early or late is half a point. Each wrong or extra note takes off half a point.</li>
 <li><b class="c-fixed">Orange with ← or →:</b> played early or late. <b class="c-missing">Red circle:</b> missed.</li>
-<li>Do the <b>Timing check</b> in Settings once on each device, so sound delay doesn't cost you points.</li>
+<li>Use <b>Sync sound</b> in Settings once on each device, so sound delay doesn't cost you points. If you hear the click late in the piano's headphones, let the piano make the click instead.</li>
 </ul>
 <h3>If something doesn't work</h3>
 <ul>
@@ -100,11 +114,11 @@
 <form method="dialog"><button>Close</button></form>
 </dialog>
 <script src="https://cdn.jsdelivr.net/npm/verovio@6.4.1/dist/verovio-toolkit-wasm.js" defer></script>
-<script src="midi-input.js?v=10" defer></script>
-<script src="musicxml.js?v=10" defer></script>
-<script src="practice.js?v=10" defer></script>
-<script src="timing.js?v=10" defer></script>
-<script src="metronome.js?v=10" defer></script>
-<script src="app.js?v=10" defer></script>
+<script src="midi-input.js?v=11" defer></script>
+<script src="musicxml.js?v=11" defer></script>
+<script src="practice.js?v=11" defer></script>
+<script src="timing.js?v=11" defer></script>
+<script src="metronome.js?v=11" defer></script>
+<script src="app.js?v=11" defer></script>
 </body>
 </html>

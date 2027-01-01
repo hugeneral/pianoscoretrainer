@@ -54,3 +54,5 @@ dialog h2{font-size:24px;margin:0 0 8px}dialog h3{font-size:18px;margin:20px 0 4
 dialog a{color:var(--blue)}dialog form{position:sticky;bottom:0;padding-top:12px}dialog form button{background:var(--ink);color:#fff;width:100%}
 .c-next{color:var(--blue)}.c-missing{color:var(--red)}.c-ok{color:var(--green)}.c-fixed{color:var(--amber)}
 #listen{margin-left:auto}#listen+#skip+#start{margin-left:0}.busy #start{margin-left:auto}.busy #skip:not([hidden])+#start{margin-left:0}
+#pulse{width:110px;height:110px;border-radius:50%;margin:16px auto;background:var(--soft)}#pulse.lit{background:var(--blue)}
+#lag{flex:1;min-width:140px;height:44px}#lagText{min-width:64px;text-align:right}
