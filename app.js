@@ -112,6 +112,7 @@ const NOTE = '.next,.ok,.fixed,.missing';
 const mark = (ids, cls) => ids.forEach(id => document.getElementById(id)?.classList.add(cls));
 
 function paint() {
+  letters = [];
   sheet.querySelectorAll('.bar,.now,.bad,.ring,.tag').forEach(e => e.remove());
   sheet.querySelectorAll(NOTE).forEach(e => e.classList.remove('next', 'ok', 'fixed', 'missing'));
   bars.forEach((b, i) => {
@@ -156,6 +157,7 @@ function spell(midi, fifths) {
   return {dia: 7 * oct + step, sign: alter > 0 ? '♯' : alter < 0 ? '♭' : '', name: 'CDEFGAB'[step]};
 }
 
+let letters = [];
 // Puts the wrong note on the staff, measured from the nearest expected note.
 function wrongNote(midi, heads, at) {
   const ref = heads.reduce((a, b) => Math.abs(b.note.midi - midi) < Math.abs(a.note.midi - midi) ? b : a);
@@ -164,11 +166,21 @@ function wrongNote(midi, heads, at) {
   const top = Math.min(...lines), bottom = Math.max(...lines), gap = (bottom - top) / 4;
   const s = spell(midi, ref.note.fifths);
   const y = ref.box.y + ref.box.h / 2 - (s.dia - ref.note.dia) * gap / 2;
-  const x = union(heads.map(h => h.box)), left = at ?? x.x + x.w + gap * 1.6;
+  const x = union(heads.map(h => h.box));
+  // Beside the expected notes: on the right, or on the left if another note is in the way there.
+  const others = [...staff.querySelectorAll('.notehead')].map(box);
+  const free = c => !others.some(o => c + gap * .7 > o.x && c - gap * .7 < o.x + o.w && y + gap * .5 > o.y && y - gap * .5 < o.y + o.h);
+  const spots = at !== undefined ? [at, at + gap * 1.5, at - gap * 1.5] : [x.x + x.w + gap * 1.1, x.x - gap * 1.1];
+  const left = spots.find(free) ?? spots[0];
   let svg = `<ellipse cx="${left}" cy="${y}" rx="${gap * .65}" ry="${gap * .48}" fill="var(--red)" transform="rotate(-20 ${left} ${y})"/>`;
   for (let l = bottom + gap; l <= y + 1; l += gap) svg += ledger(left, l, gap);
   for (let l = top - gap; l >= y - 1; l -= gap) svg += ledger(left, l, gap);
-  svg += `<text x="${left + gap}" y="${y + gap * .6}" font-size="${Math.max(15, gap * 1.9)}" font-weight="700" fill="var(--red)" stroke="#fff" stroke-width="4" paint-order="stroke">${s.name}${s.sign}</text>`;
+  // The letter goes above everything in this bar of the staff. Letters close together are stacked.
+  const size = Math.max(16, gap * 1.9);
+  let base = Math.min(box(staff).y, top, y - gap) - 5;
+  while (letters.some(l => Math.abs(l.x - left) < size * 1.4 && Math.abs(l.y - base) < size * .9)) base -= size * .9;
+  letters.push({x: left, y: base});
+  svg += `<text x="${left}" y="${base}" text-anchor="middle" font-size="${size}" font-weight="700" fill="var(--red)" stroke="#fff" stroke-width="4" paint-order="stroke">${s.name}${s.sign}</text>`;
   sheet.insertAdjacentHTML('beforeend', `<svg class="bad" style="position:absolute;left:0;top:0" width="1" height="1">${svg}</svg>`);
 }
 const ledger = (x, y, g) => `<path d="M${x - g} ${y}h${2 * g}" stroke="var(--red)" stroke-width="1.5"/>`;
