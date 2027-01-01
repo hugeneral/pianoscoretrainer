@@ -69,7 +69,16 @@ const MusicXML = {
     const hands = [];
     parts.forEach(p => { for (let s = 1; s <= p.staves; s++) hands.push(p.hand(s)); });
 
-    const measures = [], notes = [];
+    const measures = [], notes = [], tempos = [];
+    const UNITS = {whole: 4, half: 2, quarter: 1, eighth: .5, '16th': .25};
+    // Quarter notes per minute from a tempo marking, if it has one.
+    const tempo = el => {
+      const s = el.nodeName === 'sound' ? el : kid(el, 'sound'), t = parseFloat(s?.getAttribute('tempo'));
+      if (t > 0) return t;
+      const m = el.getElementsByTagName('metronome')[0], n = m && parseFloat((kid(m, 'per-minute')?.textContent || '').replace(/^\D+/, ''));
+      const unit = m && UNITS[kid(m, 'beat-unit')?.textContent.trim()];
+      return n > 0 && unit ? n * unit * (2 - .5 ** kids(m, 'beat-unit-dot').length) : 0;
+    };
     let uid = 0, staffBase = 0;
     for (const part of parts) {
       let div = 1, fifths = 0, transpose = 0, beats = '4', beatType = 4;
@@ -91,6 +100,7 @@ const MusicXML = {
             if (tr) transpose = num(tr, 'chromatic') + 12 * num(tr, 'octave-change');
           } else if (el.nodeName === 'backup') { endGraces(); pos -= dur; }
           else if (el.nodeName === 'forward') { endGraces(); pos += dur; }
+          else if (el.nodeName === 'direction' || el.nodeName === 'sound') { const bpm = tempo(el); if (bpm) tempos.push({measure: m, at: pos, bpm}); }
           else if (el.nodeName === 'note') {
             const id = 'pst-' + uid++, chord = kid(el, 'chord'), grace = kid(el, 'grace');
             el.setAttribute('id', id);
@@ -104,7 +114,9 @@ const MusicXML = {
                 ids: [id], measure: m, at: grace ? pos : last, dur: grace ? 0 : dur,
                 midi: 12 * (oct + 1) + SEMI[step] + Math.round(num(p, 'alter')) + transpose,
                 dia: 7 * oct + STEPS.indexOf(step), staff: staffBase + staff - 1, hand: part.hand(staff),
-                grace: graceNo, tieIn: ties.includes('stop'), tieOut: ties.includes('start'), fifths
+                grace: graceNo, tieIn: ties.includes('stop'), tieOut: ties.includes('start'), fifths,
+                roll: !!el.getElementsByTagName('arpeggiate').length,
+                staccato: !!(el.getElementsByTagName('staccato').length || el.getElementsByTagName('staccatissimo').length)
               };
               notes.push(n);
               if (grace) graces.push(n);
@@ -120,6 +132,8 @@ const MusicXML = {
 
     let t = 0;
     for (const M of measures) { M.start = t; t += M.length; }
+    tempos.forEach(x => { x.q = measures[x.measure].start + x.at; });
+    tempos.sort((a, b) => a.q - b.q);
     notes.forEach(n => { n.time = measures[n.measure].start + n.at; });
 
     // Join tied notes: the later ones are held, not played again.
@@ -137,7 +151,7 @@ const MusicXML = {
 
     return {
       title: text1('work-title') || text1('movement-title') || text1('credit-words') || '',
-      measures, notes, hands, twoHands: hands.includes('R') && hands.includes('L'),
+      measures, notes, tempos, hands, twoHands: hands.includes('R') && hands.includes('L'),
       // The score as text, with a new line after every `perLine` bars (0 = automatic).
       xml(perLine) {
         const copy = doc.cloneNode(true);

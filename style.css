@@ -45,3 +45,6 @@ g.note.missing,g.note.missing *{fill:var(--red);stroke:var(--red);color:var(--re
 #keys button.black{height:62%;background:#111;z-index:1}
 #keys button.down{background:var(--blue)}
 @media(max-width:600px),(max-height:500px){header{gap:6px;padding-inline:8px}.row{gap:6px 8px}h1{font-size:17px}button,select{padding-inline:10px}#sections{flex-wrap:nowrap;overflow-x:auto}#sections .chip{flex:none}#settings{max-height:45vh;overflow:auto}}
+#count{position:fixed;left:50%;top:60%;transform:translate(-50%,-50%);font-size:120px;font-weight:700;line-height:1;color:var(--blue);background:#ffffffd9;border-radius:24px;padding:12px 36px;pointer-events:none;z-index:5}
+#cursor{position:absolute;left:0;top:0;width:22px;margin-left:-5px;background:#1565d830;border-radius:6px;pointer-events:none;will-change:transform}
+.tag{position:absolute;pointer-events:none;color:var(--amber);font-size:14px;font-weight:700;line-height:1;transform:translateX(-50%);white-space:nowrap;text-shadow:0 0 3px #fff,0 0 3px #fff}

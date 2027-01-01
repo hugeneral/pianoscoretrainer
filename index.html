@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Piano score trainer</title>
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 <header>
@@ -15,6 +15,11 @@
     <input id="file" type="file" hidden>
   </div>
   <div class="row" id="controls">
+    <span class="seg setup" id="mode" role="group" aria-label="Mode">
+      <button data-v="practice">Practice</button><button data-v="metronome">Metronome</button></span>
+    <span class="group setup" id="tempo"><span id="unit"></span>
+      <button id="slower" aria-label="Slower">−</button><input id="bpm" class="num" inputmode="numeric" autocomplete="off" enterkeyhint="done" aria-label="Beats per minute"><button id="faster" aria-label="Faster">+</button>
+      <select id="countBars" aria-label="Countdown"><option value="1">1 bar countdown</option><option value="2">2 bars countdown</option></select></span>
     <span class="group setup">Bars
       <input id="from" class="num" inputmode="numeric" autocomplete="off" enterkeyhint="next" aria-label="First bar"> to
       <input id="to" class="num" inputmode="numeric" autocomplete="off" enterkeyhint="done" aria-label="Last bar">
@@ -33,6 +38,10 @@
   <div class="row" id="settings" hidden>
     <label>After a wrong chord note
       <select id="chord"><option value="fix">fix only the wrong note</option><option value="replay">replay the whole chord</option></select></label>
+    <label>Timing <select id="strict"><option value="0.15">easy</option><option value="0.1">normal</option><option value="0.06">strict</option></select></label>
+    <label><input type="checkbox" id="hold"> Count how long notes are held</label>
+    <label><input type="checkbox" id="marker"> Show position while playing</label>
+    <span class="group">Sound delay <span id="delay"></span> <button id="calibrate">Timing check</button></span>
     <label><input type="checkbox" id="loop"> Loop the section</label>
     <label><input type="checkbox" id="screenKeys"> On-screen keyboard</label>
     <span class="group">Score size <button id="smaller" aria-label="Smaller">−</button><button id="bigger" aria-label="Bigger">+</button></span>
@@ -44,11 +53,14 @@
 </header>
 <p id="message" role="status" hidden></p>
 <main id="view"><div id="sheet"></div></main>
+<div id="count" aria-hidden="true" hidden></div>
 <div id="keys" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/verovio@6.4.1/dist/verovio-toolkit-wasm.js" defer></script>
-<script src="midi-input.js?v=6" defer></script>
-<script src="musicxml.js?v=6" defer></script>
-<script src="practice.js?v=6" defer></script>
-<script src="app.js?v=6" defer></script>
+<script src="midi-input.js?v=7" defer></script>
+<script src="musicxml.js?v=7" defer></script>
+<script src="practice.js?v=7" defer></script>
+<script src="timing.js?v=7" defer></script>
+<script src="metronome.js?v=7" defer></script>
+<script src="app.js?v=7" defer></script>
 </body>
 </html>

@@ -2,8 +2,8 @@
 // To move to a native shell later, write another class with the same
 // methods and callbacks, backed by the native plugin, and swap it in.
 class MidiInput {
-  onNoteOn = () => {};   // {note, velocity, delay}  delay in ms, or null if unknown
-  onNoteOff = () => {};  // {note}
+  onNoteOn = () => {};   // {note, velocity, delay, at}  delay in ms or null if unknown, at: performance.now() time
+  onNoteOff = () => {};  // {note, at}
   onPedal = () => {};    // {value} 0-127, right (sustain) pedal
   onDevices = () => {};  // {inputs: [names], outputs: [names]}
   #access = null;
@@ -53,8 +53,9 @@ class MidiInput {
     if (status >= 0xf0) return; // clock, active sensing, sysex
     const d = performance.now() - e.timeStamp;
     const delay = e.timeStamp > 0 && d >= 0 && d < 5000 ? d : null;
-    if (type === 0x90 && b > 0) this.onNoteOn({note: a, velocity: b, delay});
-    else if (type === 0x80 || type === 0x90) this.onNoteOff({note: a});
+    const at = delay === null ? performance.now() : e.timeStamp;
+    if (type === 0x90 && b > 0) this.onNoteOn({note: a, velocity: b, delay, at});
+    else if (type === 0x80 || type === 0x90) this.onNoteOff({note: a, at});
     else if (type === 0xb0 && a === 64) this.onPedal({value: b});
   }
 }
