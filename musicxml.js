@@ -138,7 +138,20 @@ const MusicXML = {
     return {
       title: text1('work-title') || text1('movement-title') || text1('credit-words') || '',
       measures, notes, hands, twoHands: hands.includes('R') && hands.includes('L'),
-      xml: new XMLSerializer().serializeToString(doc)
+      // The score as text, with a new line after every `perLine` bars (0 = automatic).
+      xml(perLine) {
+        const copy = doc.cloneNode(true);
+        for (const p of copy.querySelectorAll('print')) { p.removeAttribute('new-system'); p.removeAttribute('new-page'); }
+        // A short pickup bar doesn't count towards the first line.
+        const pickup = measures.length > 1 && measures[0].length < measures[1].length - 1e-3 ? 1 : 0;
+        if (perLine) for (const part of kids(copy.documentElement, 'part')) kids(part, 'measure').forEach((m, i) => {
+          if (i <= pickup || (i - pickup) % perLine) return;
+          let p = kid(m, 'print');
+          if (!p) m.prepend(p = copy.createElement('print'));
+          p.setAttribute('new-system', 'yes');
+        });
+        return new XMLSerializer().serializeToString(copy);
+      }
     };
   },
 

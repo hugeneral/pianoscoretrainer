@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Piano score trainer</title>
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <header>
@@ -34,6 +34,9 @@
     <label><input type="checkbox" id="loop"> Loop the section</label>
     <label><input type="checkbox" id="screenKeys"> On-screen keyboard</label>
     <span class="group">Score size <button id="smaller" aria-label="Smaller">−</button><button id="bigger" aria-label="Bigger">+</button></span>
+    <label>Bars per line <select id="perLine"><option value="0">automatic</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="8">8</option></select></label>
+    <label>Space between lines <select id="lineGap"><option value="4">small</option><option value="10">normal</option><option value="18">large</option><option value="28">extra large</option></select></label>
+    <label>Space between hands <select id="handGap"><option value="8">small</option><option value="12">normal</option><option value="18">large</option><option value="26">extra large</option></select></label>
     <a href="piano-test.html">Piano connection test</a>
   </div>
 </header>
@@ -41,9 +44,9 @@
 <main id="view"><div id="sheet"></div></main>
 <div id="keys" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/verovio@6.4.1/dist/verovio-toolkit-wasm.js" defer></script>
-<script src="midi-input.js?v=4" defer></script>
-<script src="musicxml.js?v=4" defer></script>
-<script src="practice.js?v=4" defer></script>
-<script src="app.js?v=4" defer></script>
+<script src="midi-input.js?v=5" defer></script>
+<script src="musicxml.js?v=5" defer></script>
+<script src="practice.js?v=5" defer></script>
+<script src="app.js?v=5" defer></script>
 </body>
 </html>

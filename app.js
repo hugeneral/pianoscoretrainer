@@ -6,8 +6,8 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('pst-' + k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('pst-' + k, JSON.stringify(v)); } catch {} }
 };
-const prefs = {hand: 'RL', layout: 'page', chord: 'fix', loop: false, screenKeys: false, size: 45, ...store.get('prefs', {})};
-let toolkit, score, run = null, from = 0, to = 0, tapStart = null, bars = [], lastSystem = null;
+const prefs = {hand: 'RL', layout: 'page', chord: 'fix', loop: false, screenKeys: false, size: 45, perLine: 0, lineGap: 10, handGap: 12, ...store.get('prefs', {})};
+let toolkit, score, run = null, from = 0, to = 0, tapStart = null, bars = [], lastSystem = null, drawn = null;
 
 // ---------- messages ----------
 function say(text, good = false) {
@@ -54,8 +54,7 @@ function load(text, name) {
   const last = store.get('last|' + score.key, [0, score.measures.length - 1]);
   [from, to] = last.map(i => Math.min(i, score.measures.length - 1));
   tapStart = null;
-  if (!toolkit.loadData(score.xml)) throw new Error('The score could not be drawn.');
-  draw(); controls(); sections();
+  drawn = null; draw(); controls(); sections();
 }
 
 function draw() {
@@ -63,12 +62,16 @@ function draw() {
   const line = prefs.layout === 'line', s = prefs.size;
   view.style.overflowX = line ? 'auto' : 'hidden';
   toolkit.setOptions({
-    breaks: line ? 'none' : 'auto', scale: s, header: 'none', footer: 'none',
+    breaks: line ? 'none' : prefs.perLine ? 'encoded' : 'auto', scale: s, header: 'none', footer: 'none',
     pageWidth: Math.round(Math.max(320, view.clientWidth) * 100 / s), pageHeight: 60000,
     adjustPageHeight: true, adjustPageWidth: line, mnumInterval: 1,
-    pageMarginLeft: 50, pageMarginRight: 50, pageMarginTop: 80, pageMarginBottom: 50
+    pageMarginLeft: 50, pageMarginRight: 50, pageMarginTop: 80, pageMarginBottom: 50,
+    spacingSystem: prefs.lineGap, spacingStaff: prefs.handGap
   });
-  toolkit.redoLayout();
+  const perLine = line ? 0 : prefs.perLine;
+  if (drawn === perLine) toolkit.redoLayout();
+  else if (toolkit.loadData(score.xml(perLine))) drawn = perLine;
+  else throw new Error('The score could not be drawn.');
   let svg = '';
   for (let p = 1; p <= toolkit.getPageCount(); p++) svg += toolkit.renderToSVG(p);
   sheet.innerHTML = svg;
@@ -224,6 +227,8 @@ function controls() {
   $('start').textContent = busy ? 'Stop' : 'Start';
   $('skip').hidden = !busy;
   $('chord').value = prefs.chord; $('loop').checked = prefs.loop; $('screenKeys').checked = prefs.screenKeys;
+  for (const id of ['perLine', 'lineGap', 'handGap']) $(id).value = prefs[id];
+  $('perLine').disabled = prefs.layout === 'line';
   $('keys').hidden = !prefs.screenKeys;
 }
 
@@ -264,6 +269,7 @@ $('more').onclick = () => { const s = $('settings'); s.hidden = !s.hidden; $('mo
 $('chord').onchange = e => pref('chord', e.target.value);
 $('loop').onchange = e => pref('loop', e.target.checked);
 $('screenKeys').onchange = e => pref('screenKeys', e.target.checked);
+for (const id of ['perLine', 'lineGap', 'handGap']) $(id).onchange = e => { pref(id, +e.target.value); draw(); };
 $('smaller').onclick = () => { pref('size', Math.max(25, prefs.size - 5)); draw(); };
 $('bigger').onclick = () => { pref('size', Math.min(90, prefs.size + 5)); draw(); };
 $('open').onclick = () => $('file').click();
