@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Piano connection test</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#16181b);--ink:light-dark(#17191c,#f1f1ee);--soft:light-dark(#eceef0,#25282d);--dim:light-dark(#565c64,#a9afb7);--hit:#e4572e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:20px 16px 48px}
+h1{font-size:30px;line-height:1.1;margin:0 0 8px}
+h2{font-size:20px;margin:28px 0 8px}
+button{font:inherit;font-weight:600;min-height:48px;padding:0 20px;border:0;border-radius:8px;background:var(--ink);color:var(--bg);margin:8px 8px 8px 0}
+button.alt{background:var(--soft);color:var(--ink)}
+button:focus-visible{outline:3px solid var(--hit);outline-offset:2px}
+#status{background:var(--soft);border-radius:8px;padding:12px 16px;white-space:pre-line}
+#now{font-size:52px;font-weight:700;line-height:1.1;min-height:60px;margin:20px 0 10px}
+#keys{position:relative;height:130px;background:var(--soft)}
+#keys i{position:absolute;top:0;height:100%;background:#fff;border:1px solid #888;border-radius:0 0 4px 4px}
+#keys i.b{height:62%;background:#111;z-index:1}
+#keys i.on{background:var(--hit)}
+ul{list-style:none;padding:0;margin:0}
+li{padding:8px 0;border-bottom:1px solid var(--soft)}
+li b{display:inline-block;width:5.5em}
+#log{font:14px/1.6 ui-monospace,monospace;height:220px;overflow:auto;background:var(--soft);border-radius:8px;padding:10px 14px;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<main>
+<h1>Piano connection test</h1>
+<p>Connect the piano, tap Connect, then play.</p>
+<button id="connect">Connect</button><button id="play" class="alt">Play a note on the piano</button><button id="copy" class="alt">Copy results</button>
+<div id="status" role="status">Not connected yet.</div>
+<div id="now">–</div>
+<div id="keys" aria-hidden="true"></div>
+<h2>Checks</h2>
+<ul id="checks"></ul>
+<h2>Messages</h2>
+<div id="log"></div>
+</main>
+<script src="midi-input.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const NAMES = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+const noteName = n => NAMES[n % 12] + (Math.floor(n / 12) - 1);
+const held = new Set(), lines = [];
+const seen = {lo: 999, hi: -1, vmin: 999, vmax: 0, most: 0, pedal: new Set(), delay: [], notes: 0, released: 0};
+
+// 88-key keyboard, A0 (21) to C8 (108)
+const white = n => ![1,3,6,8,10].includes(n % 12);
+let x = 0; const w = 100 / 52;
+for (let n = 21; n <= 108; n++) {
+  const k = document.createElement('i'); k.id = 'k' + n;
+  if (white(n)) { k.style.left = x + '%'; k.style.width = w + '%'; x += w; }
+  else { k.className = 'b'; k.style.left = x - w * .3 + '%'; k.style.width = w * .6 + '%'; }
+  $('keys').append(k);
+}
+
+function checks() {
+  const d = [...seen.delay].sort((a, b) => a - b), got = seen.notes > 0;
+  const rows = [
+    ['Notes', got ? `${seen.notes} received, ${seen.released} released` : 'play any key'],
+    ['Range', got ? `${noteName(seen.lo)} to ${noteName(seen.hi)}` : 'play the lowest and highest keys (A0, C8)'],
+    ['Touch', got ? `softest ${seen.vmin}, hardest ${seen.vmax} (of 127)` : 'play one soft and one loud note'],
+    ['Chords', got ? `most keys held at once: ${seen.most}` : 'hold a big two-hand chord'],
+    ['Pedal', seen.pedal.size ? `${seen.pedal.size} different positions seen` : 'press the right pedal slowly'],
+    ['Delay', d.length ? `typical ${d[d.length >> 1].toFixed(1)} ms, worst ${d[d.length - 1].toFixed(1)} ms (from arrival in the browser to this page)` : got ? 'this browser gives no usable timestamps' : 'measured as you play']
+  ];
+  $('checks').replaceChildren(...rows.map(([a, b]) => {
+    const li = document.createElement('li'), t = document.createElement('b');
+    t.textContent = a; li.append(t, b); return li;
+  }));
+  return rows;
+}
+function log(s) {
+  lines.unshift(s); lines.length = Math.min(lines.length, 200);
+  $('log').textContent = lines.join('\n');
+}
+function key(n, on) { $('k' + n)?.classList.toggle('on', on); }
+
+const piano = new MidiInput();
+piano.onNoteOn = ({note, velocity, delay}) => {
+  held.add(note); key(note, true);
+  seen.notes++; seen.lo = Math.min(seen.lo, note); seen.hi = Math.max(seen.hi, note);
+  seen.vmin = Math.min(seen.vmin, velocity); seen.vmax = Math.max(seen.vmax, velocity);
+  seen.most = Math.max(seen.most, held.size);
+  if (delay !== null) seen.delay.push(delay);
+  show(); log(`${noteName(note)} on, velocity ${velocity}`);
+};
+piano.onNoteOff = ({note}) => { held.delete(note); key(note, false); seen.released++; show(); log(`${noteName(note)} off`); };
+piano.onPedal = ({value}) => { seen.pedal.add(value); log(`pedal ${value}`); checks(); };
+piano.onDevices = ({inputs, outputs}) => {
+  held.forEach(n => key(n, false)); held.clear(); show();
+  $('status').textContent = inputs.length
+    ? `Connected. Piano input: ${inputs.join(', ')}\nOutput: ${outputs.join(', ') || 'none'}`
+    : 'MIDI works in this browser, but no piano was found. Check the cable and that the piano is on.';
+};
+function show() {
+  $('now').textContent = [...held].sort((a, b) => a - b).map(noteName).join(' ') || '–';
+  checks();
+}
+$('connect').onclick = async () => {
+  $('status').textContent = 'Connecting…';
+  try { await piano.connect(); } catch (e) { $('status').textContent = e.message; }
+};
+$('play').onclick = () => {
+  if (!piano.playNote(60, 70, 600)) $('status').textContent = 'No output found yet. Tap Connect first.';
+};
+$('copy').onclick = async () => {
+  const text = [$('status').textContent, ...checks().map(r => r.join(': ')), navigator.userAgent].join('\n');
+  try { await navigator.clipboard.writeText(text); $('copy').textContent = 'Copied'; }
+  catch { log('--- results ---\n' + text); $('copy').textContent = 'Shown in messages'; }
+  setTimeout(() => $('copy').textContent = 'Copy results', 2000);
+};
+checks();
+}
+</script>
+</body>
+</html>

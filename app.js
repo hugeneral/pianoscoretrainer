@@ -1,0 +1,336 @@
+// Screen: draws the score, handles the controls and shows practice results.
+{
+const $ = id => document.getElementById(id);
+const sheet = $('sheet'), view = $('view');
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem('pst-' + k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('pst-' + k, JSON.stringify(v)); } catch {} }
+};
+const prefs = {hand: 'RL', layout: 'page', chord: 'fix', loop: false, screenKeys: false, size: 45, ...store.get('prefs', {})};
+let toolkit, score, run = null, from = 0, to = 0, tapStart = null, bars = [], lastSystem = null;
+
+// ---------- messages ----------
+function say(text, good = false) {
+  $('message').hidden = !text;
+  $('message').textContent = text || '';
+  $('message').className = good ? 'good' : '';
+}
+
+// ---------- remembering the last score ----------
+function db(mode, use) {
+  return new Promise((ok, no) => {
+    const r = indexedDB.open('pst', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('files');
+    r.onerror = () => no(r.error);
+    r.onsuccess = () => {
+      const q = use(r.result.transaction('files', mode).objectStore('files'));
+      q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error);
+    };
+  });
+}
+
+// ---------- score ----------
+function engine() {
+  return new Promise((ok, no) => {
+    const t0 = Date.now(), look = () => {
+      try { if (window.verovio?.toolkit) return ok(new verovio.toolkit()); } catch {}
+      if (Date.now() - t0 > 60000) return no(new Error('The score library could not be loaded. Check the internet connection and reload.'));
+      setTimeout(look, 100);
+    };
+    look();
+  });
+}
+
+function load(text, name) {
+  const next = MusicXML.parse(text);
+  if (!next.notes.some(n => n.hand)) throw new Error('No notes were found in this score.');
+  stop();
+  score = next;
+  score.title ||= (name || 'Untitled').replace(/\.(mxl|musicxml|xml)$/i, '');
+  score.key = score.title + '|' + score.measures.length;
+  $('title').textContent = score.title;
+  for (const id of ['from', 'to'])
+    $(id).replaceChildren(...score.measures.map((m, i) => new Option(m.label, i)));
+  const last = store.get('last|' + score.key, [0, score.measures.length - 1]);
+  [from, to] = last.map(i => Math.min(i, score.measures.length - 1));
+  tapStart = null;
+  if (!toolkit.loadData(score.xml)) throw new Error('The score could not be drawn.');
+  draw(); controls(); sections();
+}
+
+function draw() {
+  if (!score) return;
+  const line = prefs.layout === 'line', s = prefs.size;
+  toolkit.setOptions({
+    breaks: line ? 'none' : 'auto', scale: s, header: 'none', footer: 'none',
+    pageWidth: Math.round(Math.max(320, view.clientWidth) * 100 / s), pageHeight: 60000,
+    adjustPageHeight: true, adjustPageWidth: line, mnumInterval: 1,
+    pageMarginLeft: 50, pageMarginRight: 50, pageMarginTop: 80, pageMarginBottom: 50
+  });
+  toolkit.redoLayout();
+  let svg = '';
+  for (let p = 1; p <= toolkit.getPageCount(); p++) svg += toolkit.renderToSVG(p);
+  sheet.innerHTML = svg;
+  measureBars(); paint(); lastSystem = null; follow(false);
+}
+
+const box = el => {
+  const r = el.getBoundingClientRect(), o = sheet.getBoundingClientRect();
+  return {x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height};
+};
+const union = list => {
+  const x = Math.min(...list.map(b => b.x)), y = Math.min(...list.map(b => b.y));
+  return {x, y, w: Math.max(...list.map(b => b.x + b.w)) - x, h: Math.max(...list.map(b => b.y + b.h)) - y};
+};
+const staffLines = staff => [...staff.children].filter(c => c.nodeName === 'path').slice(0, 5);
+
+function measureBars() {
+  bars = [...sheet.querySelectorAll('g.measure')].map(el => {
+    const staves = [...el.children].filter(c => c.classList.contains('staff'));
+    return {el, staves, system: el.closest('g.system'), ...union(staves.flatMap(staffLines).map(box))};
+  });
+}
+
+function place(cls, b, pad = 0) {
+  const d = document.createElement('div');
+  d.className = cls;
+  d.style.cssText = `left:${b.x - pad}px;top:${b.y - pad}px;width:${b.w + 2 * pad}px;height:${b.h + 2 * pad}px`;
+  sheet.append(d);
+  return d;
+}
+
+// ---------- drawing the current state on the score ----------
+const NOTE = '.next,.ok,.fixed,.missing';
+const mark = (ids, cls) => ids.forEach(id => document.getElementById(id)?.classList.add(cls));
+
+function paint() {
+  sheet.querySelectorAll('.bar,.now,.bad,.ring').forEach(e => e.remove());
+  sheet.querySelectorAll(NOTE).forEach(e => e.classList.remove('next', 'ok', 'fixed', 'missing'));
+  bars.forEach((b, i) => {
+    const inside = i >= from && i <= to;
+    if (inside && !run) place('bar', b, 8);
+    b.staves.forEach((s, k) => {
+      const plays = prefs.hand.includes(score.hands[k] || '-');
+      s.classList.toggle('off', !plays || (!!run && !inside));
+    });
+  });
+  if (!run) return;
+  run.steps.forEach((step, i) => {
+    const st = run.states[i];
+    if (i < run.index) mark([...step.need.values()].flat(), st.skipped || st.mistakes.length ? 'fixed' : 'ok');
+    else if (i === run.index) for (const [midi, ids] of step.need)
+      mark(ids, st.got.has(midi) ? 'ok' : st.mistakes.length ? 'missing' : 'next');
+    else if (st.got.size) for (const midi of st.got) mark(step.need.get(midi), 'ok');
+  });
+  if (run.done) return;
+  const heads = headsOf(run.step);
+  if (!heads.length) return;
+  const b = bars[run.step.measure], x = union(heads.map(h => h.box));
+  place('now', {x: x.x - 6, w: x.w + 12, y: b.y - 14, h: b.h + 28});
+  if (run.state.mistakes.length)
+    heads.filter(h => !run.state.got.has(h.note.midi)).forEach(h => place('ring', h.box, 5));
+  run.wrong.forEach(midi => wrongNote(midi, heads));
+}
+
+function headsOf(step) {
+  return step.notes.flatMap(note => {
+    const g = document.getElementById(note.ids[0]), h = g && (g.querySelector('.notehead') || g);
+    return h ? [{note, el: g, box: box(h)}] : [];
+  });
+}
+
+const SHARPS = [[0,0],[0,1],[1,0],[1,1],[2,0],[3,0],[3,1],[4,0],[4,1],[5,0],[5,1],[6,0]];
+const FLATS = [[0,0],[1,-1],[1,0],[2,-1],[2,0],[3,0],[4,-1],[4,0],[5,-1],[5,0],[6,-1],[6,0]];
+function spell(midi, fifths) {
+  const [step, alter] = (fifths < 0 ? FLATS : SHARPS)[midi % 12], oct = Math.floor(midi / 12) - 1;
+  return {dia: 7 * oct + step, sign: alter > 0 ? '♯' : alter < 0 ? '♭' : '', name: 'CDEFGAB'[step]};
+}
+
+// Puts the wrong note on the staff, measured from the nearest expected note.
+function wrongNote(midi, heads) {
+  const ref = heads.reduce((a, b) => Math.abs(b.note.midi - midi) < Math.abs(a.note.midi - midi) ? b : a);
+  const staff = ref.el.closest('g.staff'), lines = staffLines(staff).map(l => { const b = box(l); return b.y + b.h / 2; });
+  if (lines.length < 5) return;
+  const top = Math.min(...lines), bottom = Math.max(...lines), gap = (bottom - top) / 4;
+  const s = spell(midi, ref.note.fifths);
+  const y = ref.box.y + ref.box.h / 2 - (s.dia - ref.note.dia) * gap / 2;
+  const x = union(heads.map(h => h.box)), left = x.x + x.w + gap * 1.6;
+  let svg = `<ellipse cx="${left}" cy="${y}" rx="${gap * .65}" ry="${gap * .48}" fill="var(--red)" transform="rotate(-20 ${left} ${y})"/>`;
+  for (let l = bottom + gap; l <= y + 1; l += gap) svg += ledger(left, l, gap);
+  for (let l = top - gap; l >= y - 1; l -= gap) svg += ledger(left, l, gap);
+  svg += `<text x="${left + gap}" y="${y + gap * .6}" font-size="${Math.max(15, gap * 1.9)}" font-weight="700" fill="var(--red)">${s.name}${s.sign}</text>`;
+  sheet.insertAdjacentHTML('beforeend', `<svg class="bad" style="position:absolute;left:0;top:0" width="1" height="1">${svg}</svg>`);
+}
+const ledger = (x, y, g) => `<path d="M${x - g} ${y}h${2 * g}" stroke="var(--red)" stroke-width="1.5"/>`;
+
+// ---------- auto-scroll ----------
+function follow(smooth = true) {
+  if (!score || !bars.length) return;
+  const i = run && !run.done ? run.step.measure : from, b = bars[i];
+  if (!b) return;
+  const behavior = smooth ? 'smooth' : 'auto';
+  if (prefs.layout === 'line') {
+    const heads = run && !run.done ? headsOf(run.step) : [];
+    view.scrollTo({left: (heads[0]?.box.x ?? b.x) - view.clientWidth * .3, behavior});
+  } else if (b.system !== lastSystem) {
+    lastSystem = b.system;
+    view.scrollTo({top: b.y - 50, left: 0, behavior});
+  }
+}
+
+// ---------- practising ----------
+let wake = null;
+function start() {
+  const steps = MusicXML.steps(score, from, to, prefs.hand);
+  if (!steps.length) return say('There are no notes to play for that hand in these bars.');
+  connect(true);
+  run = new Practice(steps, {replayChord: prefs.chord === 'replay'});
+  run.onChange = () => { paint(); follow(); };
+  run.onDone = finish;
+  say(''); controls(); paint(); lastSystem = null; follow();
+  navigator.wakeLock?.request('screen').then(w => { if (run) wake = w; else w.release(); }).catch(() => {});
+}
+
+function finish() {
+  const bad = run.steps.filter((s, i) => run.states[i].mistakes.length || run.states[i].skipped);
+  const where = [...new Set(bad.map(s => score.measures[s.measure].label))];
+  const text = bad.length
+    ? `Finished. Right first time: ${run.steps.length - bad.length} of ${run.steps.length}. Look again at bar${where.length > 1 ? 's' : ''} ${where.join(', ')}.`
+    : 'Finished with no mistakes.';
+  say(text, !bad.length);
+  if (prefs.loop) { run.reset(); paint(); lastSystem = null; follow(); }
+  else { wake?.release(); wake = null; controls(); }
+}
+
+function stop() {
+  run = null; wake?.release(); wake = null;
+  if (score && bars.length) { paint(); controls(); }
+}
+
+// ---------- controls ----------
+function controls() {
+  const busy = !!run && !run.done;
+  $('controls').hidden = !score;
+  $('from').value = from; $('to').value = to;
+  for (const id of ['from', 'to', 'save', 'chord']) $(id).disabled = busy;
+  $('hand').querySelectorAll('button').forEach(b => {
+    b.setAttribute('aria-pressed', b.dataset.v === prefs.hand);
+    b.disabled = busy || !score?.twoHands;
+  });
+  $('layout').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === prefs.layout));
+  $('start').textContent = busy ? 'Stop' : 'Start';
+  $('skip').hidden = !busy;
+  $('chord').value = prefs.chord; $('loop').checked = prefs.loop; $('screenKeys').checked = prefs.screenKeys;
+  $('keys').hidden = !prefs.screenKeys;
+}
+
+function select(a, b) {
+  from = Math.min(a, b); to = Math.max(a, b);
+  store.set('last|' + score.key, [from, to]);
+  run = null; say(''); paint(); controls(); sections();
+}
+
+function sections() {
+  const key = 'sections|' + score.key, list = store.get(key, []);
+  $('sections').replaceChildren(...list.map(([a, b], i) => {
+    const chip = document.createElement('span'), go = document.createElement('button'), del = document.createElement('button');
+    chip.className = 'chip' + (a === from && b === to ? ' on' : '');
+    go.textContent = `${score.measures[a].label}–${score.measures[b].label}`;
+    go.onclick = () => { if (run && !run.done) return; select(a, b); lastSystem = null; follow(); };
+    del.textContent = '×'; del.setAttribute('aria-label', `Remove section ${go.textContent}`);
+    del.onclick = () => { store.set(key, list.filter((_, k) => k !== i)); sections(); };
+    chip.append(go, del);
+    return chip;
+  }));
+}
+
+function pref(k, v) { prefs[k] = v; store.set('prefs', prefs); controls(); }
+
+$('from').onchange = e => select(+e.target.value, Math.max(+e.target.value, to));
+$('to').onchange = e => select(Math.min(from, +e.target.value), +e.target.value);
+$('save').onclick = () => {
+  const key = 'sections|' + score.key, list = store.get(key, []);
+  if (!list.some(([a, b]) => a === from && b === to)) list.push([from, to]);
+  store.set(key, list.sort((x, y) => x[0] - y[0] || x[1] - y[1])); sections();
+};
+$('hand').onclick = e => { const v = e.target.dataset.v; if (v) { run = null; pref('hand', v); paint(); } };
+$('layout').onclick = e => { const v = e.target.dataset.v; if (v && v !== prefs.layout) { pref('layout', v); view.scrollTo(0, 0); draw(); } };
+$('start').onclick = () => run && !run.done ? stop() : start();
+$('skip').onclick = () => run?.skip();
+$('more').onclick = () => { const s = $('settings'); s.hidden = !s.hidden; $('more').setAttribute('aria-expanded', !s.hidden); };
+$('chord').onchange = e => pref('chord', e.target.value);
+$('loop').onchange = e => pref('loop', e.target.checked);
+$('screenKeys').onchange = e => pref('screenKeys', e.target.checked);
+$('smaller').onclick = () => { pref('size', Math.max(25, prefs.size - 5)); draw(); };
+$('bigger').onclick = () => { pref('size', Math.min(90, prefs.size + 5)); draw(); };
+$('open').onclick = () => $('file').click();
+$('file').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  try {
+    const text = await MusicXML.read(f);
+    load(text, f.name); say('');
+    db('readwrite', s => s.put({text, name: f.name}, 'last')).catch(() => {});
+  } catch (err) { say(`Could not open ${f.name}. ${err.message}`); }
+};
+
+// Tap the first bar, then the last bar. Tapping the same bar twice picks just that bar.
+sheet.onclick = e => {
+  if (!score || (run && !run.done)) return;
+  const o = sheet.getBoundingClientRect(), x = e.clientX - o.left, y = e.clientY - o.top;
+  const i = bars.findIndex(b => x >= b.x && x <= b.x + b.w && y >= b.y - 25 && y <= b.y + b.h + 25);
+  if (i < 0) return;
+  if (tapStart === null) { tapStart = i; select(i, i); say('Now tap the last bar of your section.'); }
+  else { const a = tapStart; tapStart = null; select(a, i); }
+};
+
+let width = 0, timer;
+new ResizeObserver(() => {
+  if (!score || view.clientWidth === width) return;
+  width = view.clientWidth; clearTimeout(timer); timer = setTimeout(draw, 200);
+}).observe(view);
+
+// ---------- piano and on-screen keyboard ----------
+const play = {
+  on(n) { $('key' + n)?.classList.add('down'); run?.noteOn(n); },
+  off(n) { $('key' + n)?.classList.remove('down'); run?.noteOff(n); }
+};
+const piano = new MidiInput();
+piano.onNoteOn = ({note}) => play.on(note);
+piano.onNoteOff = ({note}) => play.off(note);
+piano.onDevices = ({inputs}) => {
+  $('midi').classList.toggle('on', inputs.length > 0);
+  $('midi').lastElementChild.textContent = inputs[0] || 'No piano found';
+};
+async function connect(quiet) {
+  try { await piano.connect(); } catch (e) { if (!quiet) say(e.message); }
+}
+$('midi').onclick = () => connect(false);
+
+{
+  const white = n => ![1, 3, 6, 8, 10].includes(n % 12), w = 100 / 52;
+  let x = 0;
+  for (let n = 21; n <= 108; n++) {
+    const k = document.createElement('button');
+    k.id = 'key' + n; k.tabIndex = -1;
+    k.setAttribute('aria-label', ['C','C sharp','D','D sharp','E','F','F sharp','G','G sharp','A','A sharp','B'][n % 12] + ' ' + (Math.floor(n / 12) - 1));
+    k.style.left = (white(n) ? x : x - w * .3) + '%'; k.style.width = (white(n) ? w : w * .6) + '%';
+    if (white(n)) x += w; else k.className = 'black';
+    k.onpointerdown = e => { e.preventDefault(); k.setPointerCapture(e.pointerId); play.on(n); };
+    k.onpointerup = k.onpointercancel = () => play.off(n);
+    $('keys').append(k);
+  }
+}
+
+// ---------- start-up ----------
+(async () => {
+  controls(); say('Loading…'); connect(true);
+  try {
+    toolkit = await engine();
+    const saved = await db('readonly', s => s.get('last')).catch(() => null);
+    const sample = async () => load(await (await fetch('sample.musicxml')).text(), 'Sample');
+    try { if (saved) load(saved.text, saved.name); else await sample(); } catch { await sample(); }
+    say(saved ? '' : 'This is a short test piece. Tap Open score to use your own, or tap the first and last bar to practise.');
+  } catch (e) { say(e.message); }
+})();
+}
