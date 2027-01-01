@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Piano score trainer</title>
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
 <header>
@@ -42,6 +42,7 @@
       <select id="chord"><option value="fix">fix only the wrong note</option><option value="replay">replay the whole chord</option></select></label>
     <label>Listen through <select id="sound"><option value="piano">the piano, if connected</option><option value="device">this iPad or phone</option></select></label>
     <label><input type="checkbox" id="listenClick"> Click while listening</label>
+    <label>Other hand in metronome mode <select id="otherHand"><option value="0">silent</option><option value="35">plays quietly</option><option value="55">plays louder</option></select></label>
     <label>Timing <select id="strict"><option value="0.15">easy</option><option value="0.1">normal</option><option value="0.06">strict</option></select></label>
     <label><input type="checkbox" id="hold"> Count how long notes are held</label>
     <label><input type="checkbox" id="marker"> Show position while playing</label>
@@ -90,7 +91,7 @@
 <li>Choose <b>Left</b>, <b>Both</b> or <b>Right</b> hand.</li>
 </ul>
 <h3>Listen</h3>
-<p><b>Listen</b> plays the chosen bars and hands at the speed shown. It uses the piano if one is connected. The metronome click comes from the same place as the notes. In Settings you can change where it plays, or turn off the click.</p>
+<p><b>Listen</b> plays the chosen bars and hands at the speed shown. It uses the piano if one is connected. In Settings you can change that, or turn off the metronome click.</p>
 <h3>Practice mode</h3>
 <p>Play the <b class="c-next">blue</b> notes at your own pace. The music waits until they are right.</p>
 <ul>
@@ -101,6 +102,7 @@
 <h3>Metronome mode</h3>
 <p>After the countdown, play along with the clicks. The music doesn't stop for mistakes, and you get a score at the end.</p>
 <ul>
+<li>If you practise one hand, the other hand plays quietly along with you. Change its volume or turn it off in Settings.</li>
 <li>A right note on time is 1 point, and early or late is half a point. Each wrong or extra note takes off half a point.</li>
 <li><b class="c-fixed">Orange with ← or →:</b> played early or late. <b class="c-missing">Red circle:</b> missed.</li>
 <li>Use <b>Sync sound</b> once on each device first. It is explained below.</li>
@@ -125,11 +127,11 @@
 <form method="dialog"><button>Close</button></form>
 </dialog>
 <script src="https://cdn.jsdelivr.net/npm/verovio@6.4.1/dist/verovio-toolkit-wasm.js" defer></script>
-<script src="midi-input.js?v=15" defer></script>
-<script src="musicxml.js?v=15" defer></script>
-<script src="practice.js?v=15" defer></script>
-<script src="timing.js?v=15" defer></script>
-<script src="metronome.js?v=15" defer></script>
-<script src="app.js?v=15" defer></script>
+<script src="midi-input.js?v=16" defer></script>
+<script src="musicxml.js?v=16" defer></script>
+<script src="practice.js?v=16" defer></script>
+<script src="timing.js?v=16" defer></script>
+<script src="metronome.js?v=16" defer></script>
+<script src="app.js?v=16" defer></script>
 </body>
 </html>

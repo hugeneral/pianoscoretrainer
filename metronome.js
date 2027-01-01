@@ -13,7 +13,7 @@ class Metronome {
     if (this.#ctx.state !== 'running') throw new Error('The metronome sound could not start. Tap Start again.');
   }
 
-  // notes: [{midi, t, off}] to sound on this device. from: where to begin.
+  // notes: [{midi, t, off, loud}] to sound on this device. from: where to begin.
   // clickOut(kind): makes the clicks elsewhere, such as on the piano, instead of on this device.
   start(clicks, notes = [], from = clicks[0].t, clickOut = null) {
     this.stop();
@@ -43,12 +43,12 @@ class Metronome {
   at(ms = performance.now()) { return ms / 1000 - Math.min(...this.#diffs) - this.zero; }
 
   // A simple struck-string sound: a few overtones that fade, faster for high notes.
-  #note({midi, t, off}) {
+  #note({midi, t, off, loud: level = 1}) {
     const ctx = this.#ctx, at = Math.max(t + this.zero, ctx.currentTime), end = Math.max(off + this.zero, at + .05);
     const f = 440 * 2 ** ((midi - 69) / 12), fade = Math.min(3, Math.max(.35, 2.2 * 2 ** ((60 - midi) / 18)));
     const g = ctx.createGain(); g.connect(this.#out);
-    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(1, at + .004);
-    g.gain.setValueAtTime(1, end); g.gain.setTargetAtTime(0, end, .06);
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(level, at + .004);
+    g.gain.setValueAtTime(level, end); g.gain.setTargetAtTime(0, end, .06);
     [[1, .2], [2, .09], [3, .045], [4, .02]].forEach(([h, loud]) => {
       if (f * h > 9000) return;
       const o = ctx.createOscillator(), v = ctx.createGain();
