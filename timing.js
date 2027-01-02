@@ -52,9 +52,9 @@ const Timing = {
       const q = s.time / 1000, graces = steps.filter(x => x.time === s.time && x.grace).length;
       for (const [midi, ids] of s.need) {
         const own = s.notes.filter(n => n.midi === midi), n = own[0];
-        const hand = s.notes.filter(x => x.staff === n.staff).map(x => x.midi);
+        const hand = s.notes.filter(x => x.hand === n.hand).map(x => x.midi);
         // Chords marked as rolled, or too wide for one hand, may be spread out.
-        const roll = s.notes.some(x => x.roll && x.staff === n.staff) || Math.max(...hand) - Math.min(...hand) > 14;
+        const roll = s.notes.some(x => x.roll && x.hand === n.hand) || Math.max(...hand) - Math.min(...hand) > 14;
         const t = plan.at(q), dur = Math.max(...own.map(x => x.dur));
         list.push({
           midi, ids, step, measure: s.measure, t: t + s.grace * GRACE, grace: !!s.grace,

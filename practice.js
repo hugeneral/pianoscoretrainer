@@ -56,9 +56,9 @@ class Practice {
 
   // While one hand plays grace notes, the other may already play its main note.
   #early(p) {
-    const now = this.step, staves = new Set(now.notes.map(n => n.staff));
+    const now = this.step, hands = new Set(now.notes.map(n => n.hand));
     for (let i = this.index + 1; now.grace && this.steps[i]?.time === now.time; i++) {
-      if (this.steps[i].notes.some(n => n.midi === p && !staves.has(n.staff))) {
+      if (this.steps[i].notes.some(n => n.midi === p && !hands.has(n.hand))) {
         this.states[i].got.add(p);
         return true;
       }

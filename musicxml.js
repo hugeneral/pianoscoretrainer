@@ -110,10 +110,14 @@ const MusicXML = {
             if (p && !kid(el, 'cue') && el.getAttribute('print-object') !== 'no') {
               const step = kid(p, 'step').textContent.trim(), oct = num(p, 'octave');
               const staff = num(el, 'staff', 1), ties = kids(el, 'tie').map(t => t.getAttribute('type'));
+              // A hand marked in this app, kept in MusicXML's place for extra playing information.
+              const own = [...el.getElementsByTagName('other-play')].find(x => x.getAttribute('type') === 'hand')?.textContent.trim();
+              const home = part.hand(staff), hand = {left: 'L', right: 'R'}[own] ?? home;
               const n = {
+                el, home, hand, line: [staffBase, staff, kid(el, 'voice')?.textContent.trim()].join(),
                 ids: [id], measure: m, at: grace ? pos : last, dur: grace ? 0 : dur,
                 midi: 12 * (oct + 1) + SEMI[step] + Math.round(num(p, 'alter')) + transpose,
-                dia: 7 * oct + STEPS.indexOf(step), staff: staffBase + staff - 1, hand: part.hand(staff),
+                dia: 7 * oct + STEPS.indexOf(step), staff: staffBase + staff - 1,
                 grace: graceNo, tieIn: ties.includes('stop'), tieOut: ties.includes('start'), fifths,
                 roll: !!el.getElementsByTagName('arpeggiate').length,
                 staccato: !!(el.getElementsByTagName('staccato').length || el.getElementsByTagName('staccatissimo').length)
@@ -144,14 +148,33 @@ const MusicXML = {
       let head = n;
       if (n.tieIn && !n.grace) {
         const i = open.findIndex(o => o.midi === n.midi && o.staff === n.staff && near(o.end, n.time));
-        if (i >= 0) { head = open[i].head; n.held = true; head.ids.push(...n.ids); head.dur += n.dur; open.splice(i, 1); }
+        if (i >= 0) { head = open[i].head; n.held = true; n.head = head; head.ids.push(...n.ids); head.dur += n.dur; open.splice(i, 1); }
       }
       if (n.tieOut && !n.grace) open.push({head, midi: n.midi, staff: n.staff, end: n.time + n.dur});
     }
 
     return {
       title: text1('work-title') || text1('movement-title') || text1('credit-words') || '',
-      measures, notes, tempos, hands, twoHands: hands.includes('R') && hands.includes('L'),
+      measures, notes, tempos, hands, size: uid,
+      get twoHands() { return notes.some(n => n.hand === 'R') && notes.some(n => n.hand === 'L'); },
+      // Gives a note to a hand, also in the file itself. The note stays where it is on the page.
+      setHand(n, hand) {
+        n.hand = hand;
+        const old = [...n.el.getElementsByTagName('other-play')].find(x => x.getAttribute('type') === 'hand');
+        if (old) { const play = old.parentNode; old.remove(); if (!play.children.length) play.remove(); }
+        if (hand === n.home || !hand) return;
+        const play = kid(n.el, 'play') || n.el.insertBefore(doc.createElement('play'), kid(n.el, 'listen') || null);
+        const mark = doc.createElement('other-play');
+        mark.setAttribute('type', 'hand'); mark.textContent = hand === 'L' ? 'left' : 'right';
+        play.append(mark);
+      },
+      // The whole file, including the marked hands, to save as a copy.
+      file() {
+        const copy = doc.cloneNode(true);
+        for (const n of copy.querySelectorAll('note[id^="pst-"]')) n.removeAttribute('id');
+        const text = new XMLSerializer().serializeToString(copy);
+        return text.startsWith('<?xml') ? text : '<?xml version="1.0" encoding="UTF-8"?>\n' + text;
+      },
       // The score as text, with a new line after every `perLine` bars (0 = automatic).
       xml(perLine) {
         const copy = doc.cloneNode(true);

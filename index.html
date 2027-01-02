@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Piano score trainer</title>
-<link rel="stylesheet" href="style.css?v=17">
+<link rel="stylesheet" href="style.css?v=18">
 </head>
 <body>
 <header>
@@ -31,17 +31,24 @@
       <button data-v="L">Left</button><button data-v="RL">Both</button><button data-v="R">Right</button></span>
     <span class="seg" id="layout" role="group" aria-label="Score view">
       <button data-v="page">Page</button><button data-v="line">Line</button></span>
+    <button id="editHands" class="setup">Mark hands</button>
+    <button id="progress" class="setup">Progress</button>
     <button id="more" aria-expanded="false">Settings</button>
     <button id="listen" class="setup">Listen</button>
     <button id="skip" hidden>Skip</button>
     <button id="start">Start</button>
   </div>
   <div class="row setup" id="sections"></div>
+  <div class="row setup" id="marking" hidden>
+    <span>Give to</span><span class="seg" id="markHand" role="group" aria-label="Hand to mark"><button data-v="L" aria-pressed="true">Left hand</button><button data-v="R" aria-pressed="false">Right hand</button></span>
+    <label>Tap marks <select id="markWhat"><option value="note">one note</option><option value="run">a run: first and last note</option><option value="bar">that voice, this bar</option><option value="bars">that voice, all chosen bars</option></select></label>
+    <button id="undoHand">Undo</button><button id="copyHands">Save a copy of the score</button><button id="doneHands">Done</button>
+  </div>
   <div class="row" id="settings" hidden>
     <label>After a wrong chord note
       <select id="chord"><option value="fix">fix only the wrong note</option><option value="replay">replay the whole chord</option></select></label>
     <label>Listen through <select id="sound"><option value="piano">the piano, if connected</option><option value="device">this iPad or phone</option></select></label>
-    <label><input type="checkbox" id="listenClick"> Click while listening</label>
+    <label>Click while listening <select id="listenClick"><option value="device">from this iPad or phone</option><option value="piano">from the piano</option><option value="off">off</option></select></label>
     <label>Other hand in metronome mode <select id="otherHand"><option value="0">silent</option><option value="35">plays quietly</option><option value="55">plays louder</option></select></label>
     <label>Timing <select id="strict"><option value="0.15">easy</option><option value="0.1">normal</option><option value="0.06">strict</option></select></label>
     <label><input type="checkbox" id="hold"> Count how long notes are held</label>
@@ -60,6 +67,22 @@
 <main id="view"><div id="sheet"></div></main>
 <div id="count" aria-hidden="true" hidden></div>
 <div id="keys" hidden></div>
+<dialog id="library">
+<h2>Open a score</h2>
+<button id="choose">Choose a file…</button>
+<div id="libraryList"></div>
+<p>Scores you open are kept on this device. × removes one from this list, not your file.</p>
+<form method="dialog"><button>Close</button></form>
+</dialog>
+<dialog id="progressBox">
+<h2>Progress</h2>
+<h3 id="nowTitle"></h3>
+<div id="nowRuns"></div>
+<h3>All sections of this piece</h3>
+<div id="allRuns"></div>
+<p>Tap the bars to go back to that section. Runs you stop early are not counted. In practice mode, the score is how much was right first time.</p>
+<form method="dialog"><button>Close</button></form>
+</dialog>
 <dialog id="sync">
 <h2>Sync sound and screen</h2>
 <p>Listen the way you normally do, for example with the piano headphones on.</p>
@@ -90,8 +113,15 @@
 <li>Type the first and last bar, or tap them on the score. <b>Save section</b> keeps the ones you use often, and they can overlap.</li>
 <li>Choose <b>Left</b>, <b>Both</b> or <b>Right</b> hand.</li>
 </ul>
+<h3>Mark hands</h3>
+<p>In some music, a line for the left hand is written on the upper staff, or the other way round. Tap <b>Mark hands</b> to say who plays it.</p>
+<ul>
+<li>Choose <b>Left hand</b> or <b>Right hand</b>, then tap notes. Orange is left, blue is right.</li>
+<li>A tap can mark one note, a run between two notes, or a whole voice in one bar or in the chosen bars.</li>
+<li>The marks are kept on this device. <b>Save a copy of the score</b> puts them in a new MusicXML file for other devices. The notes stay where they are on the page.</li>
+</ul>
 <h3>Listen</h3>
-<p><b>Listen</b> plays the chosen bars and hands at the speed shown. It uses the piano if one is connected. The metronome click always comes from the iPad or phone. In Settings you can change where the notes play, or turn off the click.</p>
+<p><b>Listen</b> plays the chosen bars and hands at the speed shown. It uses the piano if one is connected. In Settings you can change where the notes and the click come from. If the two don't sound together, let the piano make both.</p>
 <h3>Practice mode</h3>
 <p>Play the <b class="c-next">blue</b> notes at your own pace. The music waits until they are right.</p>
 <ul>
@@ -107,6 +137,8 @@
 <li><b class="c-fixed">Orange with ← or →:</b> played early or late. <b class="c-missing">Red circle:</b> missed.</li>
 <li>Use <b>Sync sound</b> once on each device first. It is explained below.</li>
 </ul>
+<h3>Progress</h3>
+<p>Every finished run is remembered for its bars, hand and speed. Tap <b>Progress</b> to see them. Use <b>Open score</b> to switch between scores you have used before.</p>
 <h3>Sync sound (the timing check)</h3>
 <p>Sound can reach your ears later than the app sends it, especially over Bluetooth. Then the screen looks ahead of the click, and playing in time counts as late. Sync sound finds that delay, so the app can allow for it.</p>
 <ol>
@@ -127,11 +159,11 @@
 <form method="dialog"><button>Close</button></form>
 </dialog>
 <script src="https://cdn.jsdelivr.net/npm/verovio@6.4.1/dist/verovio-toolkit-wasm.js" defer></script>
-<script src="midi-input.js?v=17" defer></script>
-<script src="musicxml.js?v=17" defer></script>
-<script src="practice.js?v=17" defer></script>
-<script src="timing.js?v=17" defer></script>
-<script src="metronome.js?v=17" defer></script>
-<script src="app.js?v=17" defer></script>
+<script src="midi-input.js?v=18" defer></script>
+<script src="musicxml.js?v=18" defer></script>
+<script src="practice.js?v=18" defer></script>
+<script src="timing.js?v=18" defer></script>
+<script src="metronome.js?v=18" defer></script>
+<script src="app.js?v=18" defer></script>
 </body>
 </html>
